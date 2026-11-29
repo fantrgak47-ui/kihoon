@@ -1,0 +1,2885 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>현장견적AI - 사투리·현장은어 인식 & AI 카메라 치수 측정 시뮬레이터</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      transition: background-color 0.3s ease;
+    }
+    .kakao-bg {
+      background-color: #abc1d1;
+    }
+    .chat-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(0, 0, 0, 0.2);
+      border-radius: 9999px;
+    }
+    .bubble-bot::before {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: -6px;
+      width: 0;
+      height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-right: 8px solid #ffffff;
+    }
+    .bubble-user::before {
+      content: "";
+      position: absolute;
+      top: 10px;
+      right: -6px;
+      width: 0;
+      height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-left: 8px solid #fee500;
+    }
+    .large-font-mode .chat-text {
+      font-size: 17px !important;
+      line-height: 1.65 !important;
+    }
+    .large-font-mode .chat-sub {
+      font-size: 14.5px !important;
+    }
+    .seal-watermark {
+      background-image: repeating-linear-gradient(
+        -25deg,
+        rgba(220, 38, 38, 0.08) 0px,
+        rgba(220, 38, 38, 0.08) 2px,
+        transparent 2px,
+        transparent 7px
+      );
+    }
+    /* AI 비전 카메라 AR 그리드 및 스캔 레이저 애니메이션 */
+    .ar-grid-overlay {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.22) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+    @keyframes arScanSweep {
+      0% { top: 8%; opacity: 0.45; }
+      50% { top: 88%; opacity: 1; }
+      100% { top: 8%; opacity: 0.45; }
+    }
+    .ar-laser-bar {
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #10b981, #38bdf8, transparent);
+      box-shadow: 0 0 14px #38bdf8, 0 0 6px #10b981;
+      animation: arScanSweep 2s ease-in-out infinite;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body id="app-body" class="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-2 sm:p-4 gap-3 text-slate-900">
+
+  <!-- 최상단: 라이트(무료) vs 프리미엄(Pro) vs 팀(Team 단톡방) 플랜 스위처 -->
+  <div id="top-switcher-bar" class="w-full max-w-[920px] bg-slate-800 border border-slate-700 rounded-2xl p-2.5 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-2.5">
+    <div class="flex items-center gap-2.5 px-2">
+      <div id="brand-badge" class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black">
+        <i class="fa-solid fa-helmet-safety"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span id="brand-title" class="font-black text-base text-white">현장견적AI 라이브 시연기</span>
+          <span id="plan-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">FREE 라이트</span>
+        </div>
+        <p id="brand-sub" class="text-[11px] text-slate-400">전국 사투리·은어 변환 + AI 카메라 자동 실측 + 5인 팀 합산 시뮬레이터</p>
+      </div>
+    </div>
+
+    <div class="flex items-center bg-slate-900/90 p-1 rounded-xl w-full sm:w-auto gap-1">
+      <button id="btn-plan-lite" onclick="switchPlan('lite')" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow-xs transition">
+        🆓 라이트 (무료)
+      </button>
+      <button id="btn-plan-pro" onclick="switchPlan('pro')" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+        👑 프리미엄 (Pro)
+      </button>
+      <button id="btn-plan-team" onclick="switchPlan('team')" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+        👥 팀방 (5인 단톡방)
+      </button>
+    </div>
+  </div>
+
+  <!-- 메인 영역: 좌측 가이드 패널 + 우측 스마트폰 카카오톡 시뮬레이터 -->
+  <div class="w-full max-w-[920px] flex flex-col lg:flex-row items-center justify-center gap-5">
+
+    <!-- 좌측: 시연 가이드 및 현재 모드 안내 패널 -->
+    <aside id="guide-panel" class="hidden lg:flex flex-col justify-between w-[430px] h-[750px] bg-slate-800/95 border border-slate-700 rounded-3xl p-6 text-slate-100 shadow-2xl">
+      <div class="space-y-3.5 overflow-y-auto pr-1">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold">
+          <i class="fa-solid fa-bolt"></i> 사투리·은어 &amp; AI 비전 카메라 자동 실측
+        </div>
+
+        <div>
+          <h2 id="guide-title" class="text-2xl font-black leading-snug text-white mb-1.5">
+            현장견적AI<br/>
+            <span class="text-amber-400 text-lg font-bold">사투리 변환 &amp; AI 카메라 치수 측정</span>
+          </h2>
+          <p id="guide-desc" class="text-xs text-slate-300 leading-relaxed">
+            경상·전라·충청 사투리를 표준 용어로 자동 변환하고, AI 비전 카메라로 배관 길이(m)·타일/천장 면적(㎡)을 자동 측정해 견적서에 즉시 반영합니다.
+          </p>
+        </div>
+
+        <!-- AI 카메라 자동 실측 안내 카드 -->
+        <div class="bg-sky-950/70 rounded-2xl p-3.5 border border-sky-500/40 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-300">📷 AI 비전 카메라 자재 치수 자동 측정</span>
+            <button onclick="openCameraMeasureModal()" class="text-[10px] bg-sky-500 hover:bg-sky-400 text-slate-950 px-2.5 py-0.5 rounded font-black">
+              실측기 실행 →
+            </button>
+          </div>
+          <ul class="text-[11.5px] text-slate-200 space-y-1 leading-relaxed">
+            <li>• <b>배관 길이(m) 자동 인식:</b> PB 배관·동파이프 직선/곡선 길이 추출</li>
+            <li>• <b>바닥·천장 면적(㎡) 측정:</b> 타일·석고보드 가로×세로 자동 산출</li>
+            <li>• <b>견적서 원클릭 반영:</b> 기존 견적서 합산 또는 신규 견적서 즉시 발행</li>
+          </ul>
+        </div>
+
+        <!-- 플랜별 상태 카드 -->
+        <div id="quota-card" class="bg-slate-900/80 border border-slate-700 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span id="quota-label" class="text-emerald-400">라이트(무료) 월 발행 한도</span>
+            <span id="quota-value" class="text-white font-black">3 / 5건 사용중 (잔여 2건)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+            <div id="quota-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 60%;"></div>
+          </div>
+          <p id="quota-hint" class="text-[11px] text-slate-400 mt-1.5">
+            💡 무료 한도(5건) 초과 또는 PRO/팀방 전용 기능 클릭 시 업그레이드 창이 실행됩니다.
+          </p>
+        </div>
+
+        <!-- 팀방 참여 5인 안내 카드 -->
+        <div class="bg-slate-900/70 rounded-2xl p-3.5 border border-slate-700/80 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-400">👥 현장 팀 합산 방 참여자 (5인)</span>
+            <button onclick="switchPlan('team')" class="text-[10px] bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 px-2 py-0.5 rounded font-bold">
+              팀방 입장 →
+            </button>
+          </div>
+          <ul class="text-[11.5px] text-slate-300 space-y-1 leading-relaxed">
+            <li>• <b>정기훈 (현장소장):</b> 전체 공정 총괄 및 최종 견적 승인</li>
+            <li>• <b>이지훈 (배관·설비):</b> 급수·급탕 배관 및 밸브 시공</li>
+            <li>• <b>김무성 (방수·타일):</b> 욕실 도막 방수 및 바닥 타일</li>
+            <li>• <b>표유선 (전기·마감) · 박태영 (자재·조공):</b> 마감 및 자재 실비</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-700 text-xs text-slate-400 flex items-center justify-between">
+        <span>팀원: 정기훈·이지훈·김무성·표유선·박태영</span>
+        <span id="engine-status" class="text-emerald-400 font-semibold">● AI 비전·사투리 작동중</span>
+      </div>
+    </aside>
+
+    <!-- 우측: 스마트폰 프레임 카카오톡 챗봇 시뮬레이터 -->
+    <main id="phone-frame" class="w-full max-w-[440px] h-[88vh] sm:h-[750px] bg-white rounded-[36px] shadow-2xl border-[6px] border-slate-800 overflow-hidden flex flex-col relative">
+      
+      <!-- 카카오톡 상단 헤더 -->
+      <header class="bg-[#a3b8c8] px-3.5 pt-3 pb-2 border-b border-black/10 select-none shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2.5">
+            <button onclick="resetChat()" title="대화 초기화" class="w-8 h-8 rounded-full hover:bg-black/10 flex items-center justify-center text-slate-800 transition">
+              <i class="fa-solid fa-arrow-left text-base"></i>
+            </button>
+            <div class="relative">
+              <div id="bot-avatar" class="w-10 h-10 rounded-2xl bg-slate-900 flex items-center justify-center text-amber-400 shadow-sm">
+                <i class="fa-solid fa-helmet-safety text-lg"></i>
+              </div>
+              <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-[#a3b8c8] rounded-full"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h2 id="chat-room-title" class="font-bold text-[15px] text-slate-900 truncate">현장견적AI</h2>
+                <span id="chat-room-badge" class="text-[10px] px-1.5 py-0.5 bg-emerald-700 text-white rounded font-bold shrink-0">LITE 무료</span>
+              </div>
+              <p id="chat-room-subtitle" class="text-[11px] text-slate-700 truncate">이번 달 무료 잔여 2건 · AI 카메라 실측 지원</p>
+            </div>
+          </div>
+          <button onclick="resetChat()" class="text-xs bg-white/75 hover:bg-white text-slate-800 font-bold px-2.5 py-1.5 rounded-lg transition shadow-2xs shrink-0">
+            <i class="fa-solid fa-rotate-right mr-1"></i>초기화
+          </button>
+        </div>
+
+        <!-- 상단 빠른 도구 바 (AI 카메라 실측 포함 5개 퀵 버튼) -->
+        <div class="grid grid-cols-5 gap-1">
+          <button onclick="openCameraMeasureModal()" class="bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-black py-1.5 px-1 rounded-lg flex items-center justify-center gap-0.5 shadow-2xs transition">
+            <span>📷 AI실측</span>
+          </button>
+          <button onclick="openDictModal()" class="bg-white/90 hover:bg-white text-slate-900 text-[10px] font-bold py-1.5 px-1 rounded-lg flex items-center justify-center gap-0.5 shadow-2xs transition">
+            <span>🗣️ 사투리</span>
+          </button>
+          <button onclick="openMarketSyncModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black py-1.5 px-1 rounded-lg flex items-center justify-center gap-0.5 shadow-2xs transition">
+            <span>📈 일일시세</span>
+          </button>
+          <button onclick="handleFeatureAccess('price')" class="bg-white/90 hover:bg-white text-slate-900 text-[10px] font-bold py-1.5 px-1 rounded-lg flex items-center justify-center gap-0.5 shadow-2xs transition">
+            <span>🏷️ 단가표</span>
+            <span class="lock-mark text-[8.5px] text-amber-600">🔒</span>
+          </button>
+          <button id="font-toggle-btn" onclick="toggleLargeFont()" class="bg-white/90 hover:bg-white text-slate-900 text-[10px] font-bold py-1.5 px-1 rounded-lg flex items-center justify-center gap-0.5 shadow-2xs transition">
+            <i class="fa-solid fa-text-height text-blue-600"></i> 큰글씨
+          </button>
+        </div>
+      </header>
+
+      <!-- 채팅 메시지 영역 -->
+      <div id="chat-container" class="flex-1 kakao-bg chat-scroll overflow-y-auto p-3.5 space-y-3.5">
+        <div class="flex justify-center">
+          <span class="bg-black/15 text-white text-[11px] px-3 py-1 rounded-full">
+            2026년 11월 29일 일요일
+          </span>
+        </div>
+
+        <!-- 초기 웰컴 메시지 -->
+        <div class="flex items-start gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-slate-900 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 shadow-sm">
+            <i class="fa-solid fa-helmet-safety text-sm"></i>
+          </div>
+          <div class="max-w-[84%]">
+            <div class="text-[11px] text-slate-700 font-medium mb-1 ml-1">현장견적AI</div>
+            <div id="welcome-bubble" class="relative bubble-bot bg-white rounded-2xl rounded-tl-sm p-3.5 chat-text text-[13.5px] text-slate-800 shadow-sm leading-relaxed">
+              반갑습니다 사장님! 👷‍♂️<br/>
+              사투리·현장 말투 그대로 말씀하시거나, <b>📷 AI 카메라</b>로 자재를 비추면 길이(m)·면적(㎡)이 자동 측정되어 견적서에 반영됩니다.<br/><br/>
+              <span class="chat-sub text-xs text-slate-600 block bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-1">
+                <span class="block">📷 <b>AI 카메라 치수 측정:</b> 배관 길이·타일/천장 면적 자동 스캔</span>
+                <span class="block">🗣️ <b>사투리·은어 변환:</b> 원문 ↔ 표준 작업 용어 대조 표시</span>
+                <span class="block">👥 <b>5인 팀방 합산:</b> 정기훈·이지훈·김무성·표유선·박태영 단톡방 연동</span>
+              </span>
+            </div>
+            <div class="text-[10px] text-slate-600 mt-1 ml-1">오전 10:30</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 원터치 시연 시나리오 칩 영역 -->
+      <div class="bg-[#b8ccd9]/95 px-3 py-2 border-t border-black/5 shrink-0">
+        <div class="text-[10.5px] font-bold text-slate-800 mb-1.5 flex items-center justify-between">
+          <span><i class="fa-solid fa-wand-magic-sparkles text-amber-600 mr-1"></i>AI 카메라 실측·사투리·5인 팀 합산 시연</span>
+          <span id="chip-quota-badge" class="text-[10px] text-emerald-900 font-extrabold">무료 잔여 2건</span>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto pb-1">
+          <button onclick="openCameraMeasureModal(true)" class="shrink-0 bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black px-3 py-1.5 rounded-full shadow-2xs transition">
+            📷 AI 카메라 자재 치수 자동 측정 시연
+          </button>
+          <button onclick="openMarketSyncModal()" class="shrink-0 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black px-3 py-1.5 rounded-full shadow-2xs transition">
+            📈 일일 자재 시세 AI 자동 업데이트
+          </button>
+          <button onclick="sendQuickPrompt(4)" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black px-3 py-1.5 rounded-full shadow-2xs transition">
+            👥 5인 팀방 합산 시연 (정기훈 외 4명)
+          </button>
+          <button onclick="sendQuickPrompt(0)" class="shrink-0 bg-white hover:bg-[#fee500] text-slate-900 text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow-2xs border border-black/10 transition">
+            🗣️ 경상도: 배관 쪼매 잘라가 파이프 15m
+          </button>
+          <button onclick="sendQuickPrompt(1)" class="shrink-0 bg-white hover:bg-[#fee500] text-slate-900 text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow-2xs border border-black/10 transition">
+            🗣️ 전라도: 밸브 두 개 갈아주고 요거 쫌 더
+          </button>
+          <button onclick="sendQuickPrompt(2)" class="shrink-0 bg-white hover:bg-[#fee500] text-slate-900 text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow-2xs border border-black/10 transition">
+            🗣️ 충청도: 타일 20헤베 이거 마이 들어갔네
+          </button>
+          <button onclick="sendQuickPrompt(3)" class="shrink-0 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow-2xs border border-amber-300 transition">
+            ❓ 미확인 은어 사용자 확인 시연
+          </button>
+        </div>
+      </div>
+
+      <!-- 팀방 모드 전용 5인 발신자 선택 바 -->
+      <div id="team-sender-bar" class="hidden bg-sky-50 px-3 py-1.5 border-t border-sky-200 flex items-center gap-1.5 text-[11px] shrink-0">
+        <span class="font-black text-sky-900 shrink-0">👤 발신자 (5인):</span>
+        <select id="team-sender-select" class="bg-white border border-sky-300 rounded-lg px-2 py-1 font-bold text-slate-800 focus:outline-none">
+          <option value="정기훈 (현장소장)">정기훈 (현장소장)</option>
+          <option value="이지훈 (배관·설비)">이지훈 (배관·설비)</option>
+          <option value="김무성 (방수·타일)">김무성 (방수·타일)</option>
+          <option value="표유선 (전기·마감)">표유선 (전기·마감)</option>
+          <option value="박태영 (자재·조공)">박태영 (자재·조공)</option>
+        </select>
+        <span class="text-[10px] text-sky-700 truncate">선택한 팀원 명의로 단톡방 보고</span>
+      </div>
+
+      <!-- 하단 입력창 -->
+      <form id="chat-form" onsubmit="handleSendMessage(event)" class="bg-white px-3 py-2.5 border-t border-slate-200 flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="simulateVoiceInput()" title="사투리 음성 메모 시뮬레이션" class="w-10 h-10 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-microphone text-base"></i>
+        </button>
+        <button type="button" onclick="openCameraMeasureModal()" title="AI 비전 카메라 치수 자동 측정" class="w-10 h-10 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 flex items-center justify-center transition shrink-0 relative">
+          <i class="fa-solid fa-camera text-base"></i>
+          <span class="absolute -top-0.5 -right-0.5 bg-sky-600 text-white text-[8px] font-black px-1 rounded-full">AI</span>
+        </button>
+        <input
+          id="user-input"
+          type="text"
+          placeholder="예: 배관 쪼매 잘라가 밸브 두 개 갈아줘..."
+          class="flex-1 bg-slate-100 text-slate-900 text-sm rounded-full px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          autocomplete="off"
+        />
+        <button type="submit" class="w-10 h-10 rounded-full bg-[#fee500] hover:bg-amber-400 text-slate-900 font-bold flex items-center justify-center shadow-2xs transition shrink-0">
+          <i class="fa-solid fa-paper-plane text-sm"></i>
+        </button>
+      </form>
+    </main>
+  </div>
+
+  <!-- 신규 모달: AI 비전 카메라 자재 크기·길이 자동 측정기 -->
+  <div id="camera-measure-modal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-slate-900 text-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-700 overflow-hidden flex flex-col max-h-[93vh]">
+      <!-- 상단 바 -->
+      <div class="bg-slate-950 px-5 py-3.5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-sky-500 text-slate-950 flex items-center justify-center font-black">
+            <i class="fa-solid fa-ruler-combined"></i>
+          </div>
+          <div>
+            <span class="text-[10px] font-bold text-sky-400 block">AI VISION AR DIMENSION SCANNER</span>
+            <h3 class="text-sm sm:text-base font-black text-white">📷 AI 카메라 자재 길이·면적 자동 측정</h3>
+          </div>
+        </div>
+        <button onclick="closeCameraMeasureModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3.5 overflow-y-auto flex-1 text-xs">
+        <!-- 현장 자재 프리셋 선택 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-300">1. 측정할 현장 자재·부위 선택</span>
+            <span class="text-[10px] text-sky-400 font-semibold">기준점(A4/줄자/표준관경) 자동 보정</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" id="cam-preset-0" onclick="selectCameraPreset(0)" class="cam-preset-btn text-left p-2.5 rounded-xl border-2 border-sky-400 bg-sky-500/20 transition">
+              <div class="font-black text-white text-xs">🔧 PB 급수 배관(15A)</div>
+              <div class="text-[10.5px] text-sky-300 mt-0.5">길이(m) 측정 · 18,000원/m</div>
+            </button>
+            <button type="button" id="cam-preset-1" onclick="selectCameraPreset(1)" class="cam-preset-btn text-left p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 transition">
+              <div class="font-black text-white text-xs">🧱 욕실 바닥 타일</div>
+              <div class="text-[10.5px] text-slate-400 mt-0.5">면적(㎡) 측정 · 45,000원/㎡</div>
+            </button>
+            <button type="button" id="cam-preset-2" onclick="selectCameraPreset(2)" class="cam-preset-btn text-left p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 transition">
+              <div class="font-black text-white text-xs">🏗️ 천장 석고보드(덴조)</div>
+              <div class="text-[10.5px] text-slate-400 mt-0.5">면적(㎡) 측정 · 35,000원/㎡</div>
+            </button>
+            <button type="button" id="cam-preset-3" onclick="selectCameraPreset(3)" class="cam-preset-btn text-left p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 transition">
+              <div class="font-black text-white text-xs">❄️ 동파이프 냉매배관</div>
+              <div class="text-[10.5px] text-slate-400 mt-0.5">길이(m) 측정 · 14,900원/m</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- AR 비전 카메라 뷰파인더 -->
+        <div class="relative h-56 rounded-2xl bg-slate-950 border-2 border-sky-500/60 overflow-hidden ar-grid-overlay flex items-center justify-center">
+          <!-- 실제 웹캠 비디오 스트림 (활성화 시 표시) -->
+          <video id="ar-live-video" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover opacity-85"></video>
+          <!-- 사용자 업로드 현장 사진 미리보기 -->
+          <img id="ar-uploaded-img" alt="현장 자재 사진" class="hidden absolute inset-0 w-full h-full object-cover opacity-85" />
+
+          <!-- 시뮬레이션 현장 자재 그래픽 (웹캠 미사용 시 기본 표시) -->
+          <div id="ar-sim-canvas" class="relative z-10 w-full h-full flex flex-col items-center justify-center p-4">
+            <!-- 측정 도형 SVG 오버레이 -->
+            <svg id="ar-overlay-svg" viewBox="0 0 320 150" class="w-full h-36 drop-shadow">
+              <!-- 기본: 배관 길이 측정 시각화 -->
+              <line x1="32" y1="95" x2="288" y2="55" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+              <line x1="32" y1="95" x2="288" y2="55" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 4" />
+              <circle cx="32" cy="95" r="6" fill="#10b981" stroke="#ffffff" stroke-width="2" />
+              <circle cx="288" cy="55" r="6" fill="#10b981" stroke="#ffffff" stroke-width="2" />
+              <rect x="112" y="46" width="96" height="24" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+              <text id="ar-svg-label" x="160" y="62" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="bold">18.5 m (오차 ±0.4%)</text>
+            </svg>
+          </div>
+
+          <!-- 스캔 레이저 애니메이션 바 -->
+          <div id="ar-laser-bar" class="ar-laser-bar z-20"></div>
+
+          <!-- 코너 AR 타겟 브라켓 -->
+          <div class="absolute top-2.5 left-2.5 w-5 h-5 border-t-2 border-l-2 border-emerald-400 z-20"></div>
+          <div class="absolute top-2.5 right-2.5 w-5 h-5 border-t-2 border-r-2 border-emerald-400 z-20"></div>
+          <div class="absolute bottom-2.5 left-2.5 w-5 h-5 border-b-2 border-l-2 border-emerald-400 z-20"></div>
+          <div class="absolute bottom-2.5 right-2.5 w-5 h-5 border-b-2 border-r-2 border-emerald-400 z-20"></div>
+
+          <!-- 상단 상태 뱃지 -->
+          <div class="absolute top-2.5 left-9 right-9 flex items-center justify-between z-20 text-[10px]">
+            <span id="ar-calib-badge" class="bg-slate-900/90 border border-emerald-500/50 text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+              ● 기준점 캘리브레이션 완료 (신뢰도 99.2%)
+            </span>
+            <span id="ar-mode-tag" class="bg-sky-500 text-slate-950 px-2 py-0.5 rounded-full font-black">
+              AR 실측모드
+            </span>
+          </div>
+
+          <!-- 하단 카메라 제어 버튼 (실제 웹캠 켜기 / 사진 파일 불러오기) -->
+          <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-1.5 z-20">
+            <button type="button" id="btn-toggle-webcam" onclick="toggleRealWebcam()" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center gap-1">
+              <i class="fa-solid fa-video text-sky-400"></i>
+              <span id="webcam-btn-label">실시간 카메라 켜기</span>
+            </button>
+            <label class="bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center gap-1 cursor-pointer">
+              <i class="fa-solid fa-image text-amber-400"></i>
+              <span>현장 사진 불러오기</span>
+              <input type="file" accept="image/*" onchange="handleCameraPhotoUpload(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 스캔 실행 및 측정 수치 보정 카드 -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span id="cam-result-status" class="text-[11px] font-bold text-emerald-400 block">✅ AI 비전 치수 분석 완료</span>
+              <span id="cam-item-title" class="text-sm font-black text-white">PB 급수·급탕 배관(15A)</span>
+            </div>
+            <button type="button" id="btn-run-ar-scan" onclick="runAiDimensionScan()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-black px-3 py-2 rounded-xl text-xs shadow transition flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-crosshairs"></i>
+              <span>다시 스캔</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <div class="bg-slate-900 rounded-xl p-2.5 border border-slate-700">
+              <label id="cam-qty-label" class="block text-[10px] text-sky-300 font-bold mb-1">측정 길이 (m)</label>
+              <input id="cam-measured-qty" type="number" step="0.1" value="18.5" oninput="recalcCameraPreview()"
+                class="w-full bg-slate-800 border border-sky-500/50 rounded-lg px-2 py-1 text-right font-black text-base text-white focus:outline-none" />
+            </div>
+            <div class="bg-slate-900 rounded-xl p-2.5 border border-slate-700">
+              <label class="block text-[10px] text-slate-400 font-bold mb-1">적용 단가 (원)</label>
+              <input id="cam-unit-price" type="number" step="1000" value="18000" oninput="recalcCameraPreview()"
+                class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2 py-1 text-right font-bold text-sm text-amber-300 focus:outline-none" />
+            </div>
+            <div class="bg-slate-900 rounded-xl p-2.5 border border-slate-700 flex flex-col justify-between">
+              <span class="block text-[10px] text-slate-400 font-bold">자동 산출 금액</span>
+              <div id="cam-total-amount" class="text-right font-black text-sm text-emerald-400 py-1">333,000원</div>
+            </div>
+          </div>
+
+          <p id="cam-dimension-detail" class="text-[11px] text-slate-300 bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-700/80">
+            📐 인식 상세: 배관 경로 3구간 합산 (6.2m + 7.8m + 4.5m = <b>18.5m</b>) · 일일 시세·맞춤단가 자동 연동됨
+          </p>
+        </div>
+      </div>
+
+      <!-- 하단 견적서 반영 액션 버튼 2종 -->
+      <div class="p-3.5 bg-slate-950 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
+        <button type="button" onclick="applyCameraMeasureToExisting()" class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-500/50 text-sky-300 font-black text-xs transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-plus-circle"></i>
+          <span>기존 견적서에 치수 합산 반영</span>
+        </button>
+        <button type="button" onclick="createNewEstimateFromCamera()" class="py-3 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shadow-lg transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-file-invoice"></i>
+          <span>측정 치수로 새 견적서 발행</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 1: 라이트 vs 프리미엄 vs 팀방 요금제 비교 & 전환 -->
+  <div id="upgrade-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 block">PLAN COMPARISON · 요금제별 기능 안내</span>
+          <h3 class="text-lg font-black">라이트 · 프리미엄(Pro) · 팀방(5인 단톡방) 비교</h3>
+        </div>
+        <button onclick="closeModal('upgrade-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="upgrade-reason-banner" class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-950">
+          🔒 상위 플랜 전용 기능입니다. 원하시는 모드를 선택해 바로 체험해 보세요.
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <!-- Free -->
+          <div class="border-2 border-emerald-200 bg-emerald-50/40 rounded-2xl p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">🆓 라이트 (Free)</span>
+              <div class="text-2xl font-black text-slate-900 mt-2">0원 <span class="text-xs font-normal text-slate-500">/ 월</span></div>
+              <ul class="space-y-1.5 text-xs text-slate-700 mt-3">
+                <li>✅ 월 <b>5건</b> 무료 견적서 발행</li>
+                <li>✅ 기본 사투리·현장 은어 변환</li>
+                <li>✅ AI 카메라 치수 측정 기본 제공</li>
+                <li>✅ 보안 전자직인 PDF 출력</li>
+                <li class="text-slate-400">❌ 업체별 맞춤 단가표 저장</li>
+                <li class="text-slate-400">❌ 5인 단톡방 실시간 합산</li>
+              </ul>
+            </div>
+            <button onclick="closeModal('upgrade-modal'); switchPlan('lite');" class="mt-4 w-full py-2.5 rounded-xl bg-white border border-emerald-600 text-emerald-700 font-bold text-xs hover:bg-emerald-50">
+              라이트로 전환
+            </button>
+          </div>
+
+          <!-- Pro -->
+          <div class="border-2 border-amber-500 bg-slate-900 text-white rounded-2xl p-4 flex flex-col justify-between shadow-lg">
+            <div>
+              <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">👑 프리미엄 (Pro)</span>
+              <div class="text-2xl font-black text-amber-400 mt-2">39,000원 <span class="text-xs font-normal text-slate-300">/ 월</span></div>
+              <ul class="space-y-1.5 text-xs text-slate-200 mt-3">
+                <li>✅ 견적서 발행 <b>무제한</b></li>
+                <li>✅ <b>AI 비전 카메라 다중 구간 정밀 실측</b></li>
+                <li>✅ <b>개인 사투리·은어 무한 학습</b></li>
+                <li>✅ <b>업체별 맞춤 단가표 저장</b></li>
+                <li>✅ <b>고객 카톡 추가공사 전자 동의</b></li>
+              </ul>
+            </div>
+            <button onclick="closeModal('upgrade-modal'); switchPlan('pro');" class="mt-4 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">
+              👑 프리미엄 체험하기
+            </button>
+          </div>
+
+          <!-- Team -->
+          <div class="border-2 border-sky-500 bg-sky-950 text-white rounded-2xl p-4 flex flex-col justify-between shadow-lg">
+            <div>
+              <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-sky-400 text-slate-950">👥 팀방 (5인 단톡방)</span>
+              <div class="text-2xl font-black text-sky-300 mt-2">79,000원 <span class="text-xs font-normal text-slate-300">/ 월</span></div>
+              <ul class="space-y-1.5 text-xs text-slate-200 mt-3">
+                <li>✅ Pro 전체 + <b>5인 공동 사용</b></li>
+                <li>✅ <b>정기훈·이지훈·김무성·표유선·박태영 연동</b></li>
+                <li>✅ 팀원별 실측·자재 내역 실시간 취합</li>
+                <li>✅ <b>현장별 실행 원가·순이익률 집계</b></li>
+              </ul>
+            </div>
+            <button onclick="closeModal('upgrade-modal'); switchPlan('team');" class="mt-4 w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs">
+              👥 5인 팀방(단톡방) 체험하기
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 2: 발송 전 금액 검증 & 사장님 최종 승인 -->
+  <div id="edit-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 block">HUMAN-IN-THE-LOOP · 용어·금액 최종 검증</span>
+          <h3 class="text-lg font-bold">🛡️ 변환 용어·금액 검증 및 사장님 최종 승인</h3>
+        </div>
+        <button onclick="closeModal('edit-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3.5 flex-1">
+        <div id="edit-warning-box" class="hidden bg-red-50 border border-red-300 rounded-xl p-3 text-xs text-red-900 flex items-start gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-red-600 mt-0.5"></i>
+          <div>
+            <div class="font-bold">AI 이상단가·누락 항목 검증 경고 (±30% 기준)</div>
+            <span id="edit-warning-text"></span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">수신 (고객명/현장)</label>
+            <input id="edit-client" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">공사명</label>
+            <input id="edit-title" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold text-slate-600">표준 작업 용어 · 수량 · 단가 (수정 시 사전 자동 학습)</label>
+            <button type="button" onclick="addEditItem()" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1 rounded-lg font-semibold">
+              <i class="fa-solid fa-plus mr-1"></i>품목 추가
+            </button>
+          </div>
+          <div id="edit-items-list" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-slate-100 rounded-2xl p-4 space-y-1.5 text-sm">
+          <div class="flex justify-between text-xs text-slate-500">
+            <span>최초 AI 초안 합계 (감사 로그 추적)</span>
+            <span id="edit-initial-total" class="line-through">0원</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>공급가액 합계</span>
+            <span id="edit-supply-total" class="font-semibold">0원</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>부가가치세 (10%)</span>
+            <span id="edit-vat-total" class="font-semibold">0원</span>
+          </div>
+          <div class="flex justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-300">
+            <span>사장님 최종 승인 금액</span>
+            <span id="edit-grand-total" class="text-blue-600">0원</span>
+          </div>
+        </div>
+
+        <label class="flex items-start gap-2.5 bg-blue-50 border border-blue-200 rounded-xl p-3 cursor-pointer">
+          <input id="supplier-liability-check" type="checkbox" class="w-4 h-4 mt-0.5 accent-blue-600 shrink-0" />
+          <span class="text-xs text-blue-950 leading-relaxed">
+            <b>[공급자 최종 검토 및 책임 확인 (필수)]</b><br/>
+            AI 변환 표준 용어·실측 치수와 산출 금액을 공급자(정기훈 소장)가 직접 검증하였으며, 전자직인 날인 및 계약 책임은 발행 업체에 있음을 확인합니다.
+          </span>
+        </label>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex gap-2">
+        <button type="button" onclick="closeModal('edit-modal')" class="flex-1 py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100">
+          취소
+        </button>
+        <button type="button" onclick="approveAndSaveEstimate()" class="flex-[2] py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md">
+          ✅ 최종 승인 완료 (보안 직인 PDF 열기)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 3: 고객 추가공사 카카오톡 전자 동의 -->
+  <div id="customer-approval-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-[#abc1d1] w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border-4 border-slate-800">
+      <div class="bg-[#a3b8c8] px-4 py-3 flex items-center justify-between border-b border-black/10">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center text-xs font-bold">
+            <i class="fa-solid fa-user-check"></i>
+          </div>
+          <div>
+            <div class="font-bold text-xs text-slate-900">고객님 카카오톡 화면 (추가공사 동의)</div>
+            <div class="text-[10px] text-slate-700">분배기 교체 및 추가 시공 전자 서명 요청</div>
+          </div>
+        </div>
+        <button onclick="closeModal('customer-approval-modal')" class="w-7 h-7 rounded-full bg-white/70 hover:bg-white flex items-center justify-center text-slate-800">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm space-y-2 text-xs">
+          <div class="flex items-center justify-between text-[10px] text-slate-500">
+            <span class="font-bold text-emerald-700">현장견적AI · 추가작업 확인요청</span>
+            <span id="cust-req-time">오후 2:15</span>
+          </div>
+          <div id="cust-proj-title" class="font-black text-sm text-slate-900">추가 공사 내역서</div>
+          <div id="cust-items-box" class="bg-slate-50 rounded-xl p-2.5 space-y-1 border border-slate-200 text-slate-700"></div>
+          <div class="flex justify-between items-center pt-1 font-black text-sm">
+            <span>추가 비용 합계 (VAT포함)</span>
+            <span id="cust-grand-total" class="text-blue-600">0원</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            ※ 아래 [추가 공사 동의] 버튼을 누르시면 동의 일시와 접속 기록이 정식 정산서에 자동 반영됩니다.
+          </p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="handleCustomerDecision(false)" class="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">
+              ❌ 보류 / 거절
+            </button>
+            <button onclick="handleCustomerDecision(true)" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow">
+              ✅ 추가 공사 동의
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 4: 사투리 & 나만의 현장 언어 학습 사전 -->
+  <div id="dict-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 block">PERSONAL DIALECT DICTIONARY</span>
+          <h3 class="text-base font-bold">🗣️ 사투리 &amp; 나만의 현장 용어 사전</h3>
+        </div>
+        <button onclick="closeModal('dict-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="grid grid-cols-12 gap-1.5">
+          <select id="dict-region" class="col-span-3 border border-slate-300 rounded-xl px-2 py-2 font-bold bg-slate-50">
+            <option value="경상">경상</option>
+            <option value="전라">전라</option>
+            <option value="충청">충청</option>
+            <option value="은어">은어</option>
+          </select>
+          <input id="dict-slang" type="text" placeholder="사투리·은어 (예: 쪼매 잘라가)" class="col-span-4 border border-slate-300 rounded-xl px-2.5 py-2" />
+          <input id="dict-std" type="text" placeholder="표준 용어 (예: 배관 절단)" class="col-span-5 border border-slate-300 rounded-xl px-2.5 py-2" />
+        </div>
+        <button onclick="addCustomDict()" class="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl transition">
+          + 내 사투리·현장 용어 사전에 추가
+        </button>
+        <div id="dict-list" class="space-y-2 pt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 5: 업체별 맞춤 단가표 -->
+  <div id="price-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 block">CUSTOM PRICE TABLE · PRO 전용</span>
+          <h3 class="text-base font-bold">🏷️ 업체별 맞춤 자재·인건비 단가표</h3>
+        </div>
+        <button onclick="closeModal('price-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-2.5 overflow-y-auto flex-1 text-xs">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 space-y-2">
+          <div class="font-bold text-amber-950">+ 새 맞춤 단가 항목 추가</div>
+          <div class="grid grid-cols-12 gap-1.5">
+            <input id="cp-new-name" type="text" placeholder="품목명 (예: 방수액)" class="col-span-5 bg-white border border-amber-300 rounded-lg px-2 py-1.5" />
+            <input id="cp-new-unit" type="text" placeholder="단위 (식)" class="col-span-3 bg-white border border-amber-300 rounded-lg px-2 py-1.5" />
+            <input id="cp-new-price" type="number" step="1000" placeholder="단가(원)" class="col-span-4 bg-white border border-amber-300 rounded-lg px-2 py-1.5 text-right" />
+          </div>
+          <button type="button" onclick="addCustomPriceItem()" class="w-full py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg">
+            + 단가표에 항목 추가
+          </button>
+        </div>
+        <div id="custom-price-list" class="space-y-2"></div>
+        <button onclick="saveCustomPriceTable()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl mt-2">
+          ✅ 맞춤 단가 저장 (다음 견적부터 자동 반영)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 5-2: AI 일일 자재 시세 자동 업데이트 모달 -->
+  <div id="market-sync-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 block">DAILY MARKET PRICE AI · 일일 변동 자재 자동 동기화</span>
+          <h3 class="text-base font-black">📈 일일 변동 자재 단가 AI 자동 업데이트</h3>
+        </div>
+        <button onclick="closeModal('market-sync-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="bg-slate-900 text-slate-100 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] text-amber-400 font-bold">한국물가협회 · 원자재(LME 구리·철강) 연동</div>
+            <div id="market-last-updated" class="text-xs font-semibold text-slate-200 mt-0.5">마지막 동기화: 오늘 오전 09:00 자동 수집 완료</div>
+          </div>
+          <button id="btn-run-ai-sync" onclick="runAiDailyPriceUpdate()" class="shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-3.5 py-2.5 rounded-xl shadow transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>지금 AI 시세 갱신</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-emerald-950">
+          <span class="font-bold">🤖 매일 오전 08:30 자동 시세 반영 스케줄러</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-black">
+            <input id="auto-daily-sync-toggle" type="checkbox" checked onchange="toggleAutoDailySync(this.checked)" class="w-4 h-4 accent-emerald-600" />
+            <span id="auto-sync-status-text">자동 ON</span>
+          </label>
+        </div>
+
+        <div id="market-price-list" class="space-y-2"></div>
+      </div>
+
+      <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex gap-2">
+        <button onclick="closeModal('market-sync-modal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl text-xs">
+          닫기
+        </button>
+        <button onclick="applyMarketPricesToAll()" class="flex-[2] py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs shadow">
+          ✅ 최신 일일 시세를 내 단가표·견적서에 즉시 반영
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 6: 팀방(Team 5인) 현장별 원가·이익률 실시간 정산 대시보드 -->
+  <div id="team-margin-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="bg-sky-950 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-sky-400 block">👥 TEAM 5인 전용 · 실시간 원가·이익률 집계</span>
+          <h3 id="tm-project-title" class="text-base font-bold">📊 김해 상가 현장 5인 실행 정산표</h3>
+        </div>
+        <button onclick="closeModal('team-margin-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div id="tm-summary-box" class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 space-y-1.5"></div>
+        <p class="text-[11px] text-slate-500">
+          ※ 정기훈·이지훈·김무성·표유선·박태영 5명이 단톡방에 올린 최신 견적 금액과 각 파트 실행 원가가 실시간 연동되어 순이익률이 자동 계산됩니다.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 6-2: 세금계산서·사업자정보 원클릭 수집 시연 모달 -->
+  <div id="tax-info-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 block">TAX INVOICE OCR · 세금계산서 정보 자동수집</span>
+          <h3 class="text-base font-bold">🧾 고객 사업자정보 · 세금계산서 요청</h3>
+        </div>
+        <button onclick="closeModal('tax-info-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-blue-950 leading-relaxed">
+          📲 고객 카카오톡으로 <b>[사업자등록증 촬영 / 세금계산서 수신 이메일 입력]</b> 링크가 발송됩니다. 아래 버튼으로 고객 회신(OCR 자동 추출)을 시연할 수 있습니다.
+        </div>
+        <div class="space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">상호명 (고객사)</label>
+            <input id="tax-biz-name" type="text" value="(주)김해상가개발" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">사업자등록번호</label>
+              <input id="tax-biz-num" type="text" value="608-86-19482" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">대표자명</label>
+              <input id="tax-ceo-name" type="text" value="박민수" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">전자세금계산서 수신 이메일</label>
+            <input id="tax-email" type="email" value="tax@gimhae-dev.co.kr" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
+          </div>
+        </div>
+        <button onclick="submitTaxInfoCollection()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md">
+          ✅ 고객 사업자정보 수신 완료 및 정산서 반영
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 7: A4 직인 정식 견적서 & PDF 미리보기 -->
+  <div id="pdf-modal" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 hidden items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-200 w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+      <div class="no-print bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+          <span class="font-bold text-xs sm:text-sm">보안 전자직인 A4 견적·기성서</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="toggle-milestone-btn" onclick="toggleMilestoneBilling()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl transition">
+            📅 기성청구(30/40/30%) 켜기
+          </button>
+          <button id="toggle-photo-proof-btn" onclick="togglePhotoProofReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl transition">
+            📸 시공 전·후 사진증빙 첨부
+          </button>
+          <button id="toggle-mask-btn" onclick="toggleSensitiveMasking()" class="bg-slate-700 hover:bg-slate-600 text-amber-300 font-bold text-[11px] px-2.5 py-1.5 rounded-xl transition">
+            🔒 마스킹 해제
+          </button>
+          <button onclick="window.print()" class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-xs px-3 py-1.5 rounded-xl shadow transition">
+            <i class="fa-solid fa-print mr-1"></i>PDF 인쇄
+          </button>
+          <button onclick="closeModal('pdf-modal')" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-6 overflow-y-auto flex-1">
+        <div id="print-area" class="bg-white max-w-[720px] mx-auto p-6 sm:p-10 shadow-lg border border-slate-300 relative text-slate-900">
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-500 border-b border-slate-200 pb-1.5 mb-3">
+            <span>🔐 SECURITY VERIFIED · 전자직인 위변조 방지 적용 문서</span>
+            <span id="pdf-seal-serial">SEAL-ID: #000000</span>
+          </div>
+
+          <div class="border-b-2 border-slate-900 pb-3 mb-5 text-center">
+            <h1 id="pdf-doc-heading" class="text-2xl sm:text-3xl font-black tracking-[0.4em] text-slate-900">견 적 서</h1>
+            <p class="text-[11px] text-slate-500 mt-1.5">
+              적용 기준: 대한건설협회 시중노임단가 · 한국물가협회 자재가격정보 · 국토교통부 민간건설공사 표준도급계약서 준용
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row justify-between gap-4 mb-6 text-xs sm:text-sm">
+            <div class="space-y-1.5 flex-1">
+              <div class="text-base sm:text-lg font-bold border-b border-slate-400 pb-1 inline-block pr-6">
+                <span id="pdf-client">박사장</span> 귀하
+              </div>
+              <p><span class="font-bold text-slate-600 inline-block w-16">공사명 :</span> <span id="pdf-title" class="font-semibold"></span></p>
+              <p><span class="font-bold text-slate-600 inline-block w-16">견적일자 :</span> <span id="pdf-date"></span></p>
+              <p id="pdf-tax-client-info" class="hidden text-xs font-bold text-blue-800"></p>
+              <p id="pdf-approval-badge" class="text-xs font-bold text-emerald-700"></p>
+              <p id="pdf-audit-hash" class="text-[11px] font-mono text-slate-500"></p>
+            </div>
+
+            <div class="border border-slate-800 p-3 w-full sm:w-72 relative bg-slate-50/50 text-xs leading-relaxed">
+              <div class="seal-watermark absolute right-2.5 top-5 w-16 h-16 border-2 border-red-600/85 text-red-600 rounded-md flex flex-col items-center justify-center font-black text-[10px] leading-tight rotate-[-6deg] select-none pointer-events-none">
+                <span>현장설비</span>
+                <span>전자직인</span>
+                <span id="seal-mini-code" class="text-[7px] font-mono tracking-tighter mt-0.5 text-red-700">VERIFIED</span>
+              </div>
+              <div class="font-bold text-slate-900 border-b border-slate-300 pb-1 mb-1.5">공 급 자 (보안보호)</div>
+              <p><span class="text-slate-500">등록번호 :</span> <span id="pdf-biz-num">615-81-*****</span></p>
+              <p><span class="text-slate-500">상 호 명 :</span> (주)경남현장설비</p>
+              <p><span class="text-slate-500">대 표 자 :</span> 정기훈 (전자서명)</p>
+              <p><span class="text-slate-500">소 재 지 :</span> 경남 김해시 내동 1124-5</p>
+              <p><span class="text-slate-500">연 락 처 :</span> <span id="pdf-phone-num">010-****-3310</span></p>
+            </div>
+          </div>
+
+          <div class="bg-slate-100 border-2 border-slate-900 px-4 py-3 mb-5 flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-sm sm:text-base">합계금액 (부가세 포함)</span>
+            <span id="pdf-grand-banner" class="text-lg sm:text-xl font-black text-blue-700"></span>
+          </div>
+
+          <!-- 기성청구 분할 약정표 -->
+          <div id="pdf-milestone-box" class="hidden mb-5 border-2 border-sky-800 rounded-lg overflow-hidden text-xs">
+            <div class="bg-sky-900 text-white font-bold px-3 py-1.5 flex justify-between">
+              <span>📅 기성청구 분할 약정표 (선금 30% · 중도금 40% · 잔금 30%)</span>
+              <span>VAT 포함 기준</span>
+            </div>
+            <table class="w-full border-collapse text-center">
+              <thead>
+                <tr class="bg-sky-50 text-slate-800 font-bold border-b border-sky-200">
+                  <th class="py-1.5 px-2 border-r border-sky-200">구 분</th>
+                  <th class="py-1.5 px-2 border-r border-sky-200">비 율</th>
+                  <th class="py-1.5 px-2 border-r border-sky-200">청구 금액</th>
+                  <th class="py-1.5 px-2">지급 시기</th>
+                </tr>
+              </thead>
+              <tbody id="pdf-milestone-body"></tbody>
+            </table>
+          </div>
+
+          <table class="w-full border-collapse border border-slate-800 text-xs sm:text-sm mb-5">
+            <thead>
+              <tr class="bg-slate-100 text-slate-900">
+                <th class="border border-slate-800 py-2 px-1.5 w-10">No</th>
+                <th class="border border-slate-800 py-2 px-2 text-left">품 목 명 (표준 용어)</th>
+                <th class="border border-slate-800 py-2 px-1.5 w-20">규 격</th>
+                <th class="border border-slate-800 py-2 px-1.5 w-12">단위</th>
+                <th class="border border-slate-800 py-2 px-1.5 w-14 text-right">수량</th>
+                <th class="border border-slate-800 py-2 px-2 w-24 text-right">단 가</th>
+                <th class="border border-slate-800 py-2 px-2 w-28 text-right">공급가액</th>
+              </tr>
+            </thead>
+            <tbody id="pdf-table-body"></tbody>
+            <tfoot>
+              <tr>
+                <td colspan="6" class="border border-slate-800 py-2 px-3 text-right font-bold bg-slate-50">공급가액 합계</td>
+                <td id="pdf-supply-cell" class="border border-slate-800 py-2 px-2 text-right font-bold"></td>
+              </tr>
+              <tr>
+                <td colspan="6" class="border border-slate-800 py-2 px-3 text-right font-bold bg-slate-50">부가가치세 (10%)</td>
+                <td id="pdf-vat-cell" class="border border-slate-800 py-2 px-2 text-right font-bold"></td>
+              </tr>
+              <tr class="bg-blue-50/70">
+                <td colspan="6" class="border border-slate-800 py-2.5 px-3 text-right font-black text-slate-900">총 합 계 금 액</td>
+                <td id="pdf-grand-cell" class="border border-slate-800 py-2.5 px-2 text-right font-black text-blue-700"></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="border border-slate-300 rounded-lg p-3.5 text-xs text-slate-600 space-y-1 bg-slate-50/50">
+            <div class="font-bold text-slate-800 mb-1">[표준 계약 조건 및 금융·전자직인 보안 안내]</div>
+            <p id="pdf-history-note">1. 본 견적서는 AI 산출 초안을 바탕으로 공급자(시공업체)가 최종 검토·승인하여 발행한 문서입니다. (유효기간: 발행일로부터 15일)</p>
+            <p id="pdf-customer-consent-note">2. 시공 중 추가 작업 발생 시 고객 카카오톡 전자 동의 이력(일시·IP·현장사진)이 별도 첨부됩니다.</p>
+            <p id="pdf-account-note" class="font-semibold text-slate-800">3. 입금계좌 : 경남은행 207-****-****-89 (예금주: (주)경남현장설비 · 계약 확정 시 전체 계좌 자동 안내)</p>
+            <p class="text-[10.5px] text-slate-400 pt-1">※ 본 문서의 전자직인은 무단 복제 및 도용을 방지하기 위해 발행 고유 해시코드가 결합되어 있으며, 견적 용도 외 사용을 금합니다.</p>
+          </div>
+
+          <!-- 시공 전·후 사진 자동 비교 리포트 부록 -->
+          <div id="pdf-photo-proof-box" class="hidden mt-5 border-2 border-slate-800 rounded-lg p-4 bg-slate-50/60">
+            <div class="flex items-center justify-between border-b border-slate-300 pb-2 mb-3">
+              <span class="font-black text-xs sm:text-sm text-slate-900">📸 [부록] 시공 전·후 현장 증빙 비교 리포트 (분쟁 방어용)</span>
+              <span class="text-[10px] font-mono text-emerald-700 font-bold">GPS·타임스탬프 인증됨</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="border border-slate-300 rounded-lg bg-white p-2.5 space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <span class="bg-red-100 text-red-800 font-black px-2 py-0.5 rounded text-[10px]">BEFORE · 시공 전</span>
+                  <span class="text-[10px] text-slate-400">10:15 촬영</span>
+                </div>
+                <div class="h-28 rounded bg-slate-100 border border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-500">
+                  <i class="fa-solid fa-faucet-drip text-2xl text-red-500 mb-1"></i>
+                  <span class="text-[11px] font-bold">기존 노후 배관 누수·부식 상태</span>
+                </div>
+                <p class="text-[11px] text-slate-600">• 절단 전 누수 부위 및 기존 밸브 확인</p>
+              </div>
+              <div class="border border-slate-300 rounded-lg bg-white p-2.5 space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <span class="bg-emerald-100 text-emerald-800 font-black px-2 py-0.5 rounded text-[10px]">AFTER · 시공 완료</span>
+                  <span class="text-[10px] text-slate-400">15:40 촬영</span>
+                </div>
+                <div class="h-28 rounded bg-emerald-50/50 border border-dashed border-emerald-300 flex flex-col items-center justify-center text-emerald-700">
+                  <i class="fa-solid fa-circle-check text-2xl text-emerald-600 mb-1"></i>
+                  <span class="text-[11px] font-bold">PB 신설 배관 및 볼밸브 교체 완료</span>
+                </div>
+                <p class="text-[11px] text-slate-600">• 수압 테스트 정상 통과 및 마감 완료</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    알림 메시지
+  </div>
+
+  <script>
+    let currentPlan = 'lite'; // 'lite' | 'pro' | 'team'
+    let liteUsedCount = 3;
+    const LITE_MAX_QUOTA = 5;
+    let isSensitiveMasked = true;
+    let currentPdfId = null;
+    let latestEstimateId = null;
+    let currentTaxModalId = null;
+    let isMilestoneMode = false;
+    let isPhotoProofMode = false;
+    let currentEditingId = null;
+    let currentCustomerModalId = null;
+    let tempEditItems = [];
+    let isLargeFont = false;
+
+    const estimatesStore = {};
+
+    const TEAM_MEMBERS = [
+      { name: "정기훈", role: "현장소장", color: "bg-slate-800 text-amber-400" },
+      { name: "이지훈", role: "배관·설비", color: "bg-sky-700 text-white" },
+      { name: "김무성", role: "방수·타일", color: "bg-emerald-700 text-white" },
+      { name: "표유선", role: "전기·마감", color: "bg-indigo-700 text-white" },
+      { name: "박태영", role: "자재·조공", color: "bg-amber-600 text-white" }
+    ];
+
+    const QUICK_PROMPTS = [
+      "김해 내동 상가 배관 쪼매 잘라가 파이프 열다섯 미터 넣어주고 기공 1명 박사장 견적",
+      "광주 상무지구 현장 밸브 두 개 갈아주고 요거 쫌 더 붙여줘 조공 1명 최팀장님",
+      "천안 아파트 거실 타일 20헤베 이거 마이 들어갔네 압착시멘트 5포 기공 1명",
+      "김해 공장 야리끼리 1식, 데모도 1명, 덴조 마감 10헤베 견적 뽑아줘",
+      "@현장견적AI 김해 상가 현장 5인 팀방 합산: 정기훈·이지훈·김무성·표유선·박태영 작업 내역 통합 견적"
+    ];
+
+    // ================= AI 비전 카메라 자재 치수 자동 측정 데이터 =================
+    const CAMERA_PRESETS = [
+      {
+        key: "배관",
+        name: "PB 급수·급탕 배관(15A)",
+        spec: "15A",
+        modeType: "length",
+        unit: "m",
+        defaultQty: 18.5,
+        defaultPrice: 18000,
+        detail: "배관 경로 3구간 합산 (6.2m + 7.8m + 4.5m = 18.5m) · 기준점 보정 완료",
+        svgType: "line"
+      },
+      {
+        key: "타일",
+        name: "폴리싱 타일 자재·시공",
+        spec: "600*600각",
+        modeType: "area",
+        unit: "㎡",
+        defaultQty: 12.4,
+        defaultPrice: 45000,
+        detail: "바닥 면적 자동 스캔 (가로 3.1m × 세로 4.0m = 12.4㎡) · 로스율 포함",
+        svgType: "rect"
+      },
+      {
+        key: "석고보드",
+        name: "천장 석고보드(덴조) 마감",
+        spec: "9.5T",
+        modeType: "area",
+        unit: "㎡",
+        defaultQty: 16.0,
+        defaultPrice: 35000,
+        detail: "천장 면적 자동 스캔 (가로 4.0m × 세로 4.0m = 16.0㎡) · 경량철골 포함",
+        svgType: "rect"
+      },
+      {
+        key: "동파이프",
+        name: "동파이프 냉매배관(15.88mm)",
+        spec: "15.88mm",
+        modeType: "length",
+        unit: "m",
+        defaultQty: 22.0,
+        defaultPrice: 14900,
+        detail: "천장 입상·수평 배관 경로 자동 추적 (22.0m) · 보온재 포함",
+        svgType: "line"
+      }
+    ];
+
+    let activeCameraPresetIdx = 0;
+    let activeWebcamStream = null;
+
+    function openCameraMeasureModal(autoScanDemo = false) {
+      selectCameraPreset(activeCameraPresetIdx);
+      openModal('camera-measure-modal');
+      if (autoScanDemo) {
+        runAiDimensionScan();
+      }
+    }
+
+    function closeCameraMeasureModal() {
+      stopRealWebcam();
+      closeModal('camera-measure-modal');
+    }
+
+    function selectCameraPreset(idx) {
+      activeCameraPresetIdx = idx;
+      const preset = CAMERA_PRESETS[idx];
+
+      // 버튼 스타일 활성화
+      document.querySelectorAll('.cam-preset-btn').forEach((btn, bIdx) => {
+        if (bIdx === idx) {
+          btn.className = "cam-preset-btn text-left p-2.5 rounded-xl border-2 border-sky-400 bg-sky-500/20 transition";
+        } else {
+          btn.className = "cam-preset-btn text-left p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 transition";
+        }
+      });
+
+      // 맞춤 단가표 / 일일 시세와 자동 동기화된 단가 조회
+      let matchedPrice = preset.defaultPrice;
+      const customMatch = customPriceTable.find(cp => preset.name.includes(cp.key) || cp.key === preset.key);
+      const marketMatch = dailyMarketPrices.find(mp => preset.name.includes(mp.key) || mp.key === preset.key);
+      if (customMatch) matchedPrice = customMatch.price;
+      else if (marketMatch) matchedPrice = marketMatch.currentPrice;
+
+      document.getElementById('cam-item-title').textContent = preset.name;
+      document.getElementById('cam-qty-label').textContent = preset.modeType === 'length'
+        ? `측정 길이 (${preset.unit})`
+        : `측정 면적 (${preset.unit})`;
+      document.getElementById('cam-measured-qty').value = preset.defaultQty;
+      document.getElementById('cam-unit-price').value = matchedPrice;
+      document.getElementById('cam-dimension-detail').innerHTML = `📐 인식 상세: ${escapeHtml(preset.detail)}`;
+
+      updateArOverlayGraphic(preset, preset.defaultQty);
+      recalcCameraPreview();
+    }
+
+    function updateArOverlayGraphic(preset, qtyVal) {
+      const svg = document.getElementById('ar-overlay-svg');
+      const unitStr = preset.unit;
+      if (preset.svgType === 'line') {
+        svg.innerHTML = `
+          <line x1="32" y1="95" x2="288" y2="55" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+          <line x1="32" y1="95" x2="288" y2="55" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 4" />
+          <circle cx="32" cy="95" r="6" fill="#10b981" stroke="#ffffff" stroke-width="2" />
+          <circle cx="288" cy="55" r="6" fill="#10b981" stroke="#ffffff" stroke-width="2" />
+          <rect x="106" y="45" width="108" height="24" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="160" y="61" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="bold">${qtyVal} ${unitStr} (오차 ±0.4%)</text>
+        `;
+      } else {
+        svg.innerHTML = `
+          <polygon points="75,30 245,30 275,118 45,118" fill="rgba(56, 189, 248, 0.18)" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 3" />
+          <circle cx="75" cy="30" r="5" fill="#10b981" stroke="#fff" stroke-width="1.5" />
+          <circle cx="245" cy="30" r="5" fill="#10b981" stroke="#fff" stroke-width="1.5" />
+          <circle cx="275" cy="118" r="5" fill="#10b981" stroke="#fff" stroke-width="1.5" />
+          <circle cx="45" cy="118" r="5" fill="#10b981" stroke="#fff" stroke-width="1.5" />
+          <rect x="102" y="62" width="116" height="26" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+          <text x="160" y="79" text-anchor="middle" fill="#34d399" font-size="11" font-weight="bold">면적 ${qtyVal} ${unitStr} 자동산출</text>
+        `;
+      }
+    }
+
+    function recalcCameraPreview() {
+      const qty = Number(document.getElementById('cam-measured-qty').value) || 0;
+      const price = Number(document.getElementById('cam-unit-price').value) || 0;
+      const total = Math.round(qty * price);
+      document.getElementById('cam-total-amount').textContent = `${formatNum(total)}원`;
+      updateArOverlayGraphic(CAMERA_PRESETS[activeCameraPresetIdx], qty);
+    }
+
+    async function runAiDimensionScan() {
+      const btn = document.getElementById('btn-run-ar-scan');
+      const statusEl = document.getElementById('cam-result-status');
+      const preset = CAMERA_PRESETS[activeCameraPresetIdx];
+
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>치수 인식중...</span>`;
+      statusEl.className = "text-[11px] font-bold text-amber-400 block";
+      statusEl.textContent = "🔍 AI 비전 카메라가 기준점과 자재 윤곽선을 스캔하고 있습니다...";
+
+      await new Promise(r => setTimeout(r, 750));
+
+      // 미세 변동 시뮬레이션으로 실제 스캔 느낌 제공
+      const jitter = (Math.floor(Math.random() * 5) - 2) * 0.2;
+      const scannedQty = Math.max(1.0, Number((preset.defaultQty + jitter).toFixed(1)));
+      document.getElementById('cam-measured-qty').value = scannedQty;
+      recalcCameraPreview();
+
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-crosshairs"></i><span>다시 스캔</span>`;
+      statusEl.className = "text-[11px] font-bold text-emerald-400 block";
+      statusEl.textContent = `✅ AI 치수 스캔 완료: ${scannedQty}${preset.unit} 자동 측정됨`;
+      showToast(`📷 AI 카메라 실측 완료: ${preset.name} ${scannedQty}${preset.unit}`);
+    }
+
+    async function toggleRealWebcam() {
+      const videoEl = document.getElementById('ar-live-video');
+      const labelEl = document.getElementById('webcam-btn-label');
+
+      if (activeWebcamStream) {
+        stopRealWebcam();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("ℹ️ 현재 브라우저에서는 AR 시뮬레이션 모드로 자동 동작합니다.");
+        return;
+      }
+
+      try {
+        activeWebcamStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+          audio: false
+        });
+        videoEl.srcObject = activeWebcamStream;
+        videoEl.classList.remove('hidden');
+        document.getElementById('ar-uploaded-img').classList.add('hidden');
+        labelEl.textContent = "카메라 끄기";
+        showToast("📹 실시간 기기 카메라가 AR 측정 뷰파인더에 연결되었습니다.");
+      } catch (err) {
+        showToast("ℹ️ 카메라 권한이 없어 AR 시뮬레이션 뷰파인더로 작동합니다.");
+      }
+    }
+
+    function stopRealWebcam() {
+      const videoEl = document.getElementById('ar-live-video');
+      const labelEl = document.getElementById('webcam-btn-label');
+      if (activeWebcamStream) {
+        activeWebcamStream.getTracks().forEach(t => t.stop());
+        activeWebcamStream = null;
+      }
+      if (videoEl) {
+        videoEl.srcObject = null;
+        videoEl.classList.add('hidden');
+      }
+      if (labelEl) labelEl.textContent = "실시간 카메라 켜기";
+    }
+
+    function handleCameraPhotoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      stopRealWebcam();
+      const imgEl = document.getElementById('ar-uploaded-img');
+      imgEl.src = URL.createObjectURL(file);
+      imgEl.classList.remove('hidden');
+      runAiDimensionScan();
+    }
+
+    function applyCameraMeasureToExisting() {
+      if (!latestEstimateId || !estimatesStore[latestEstimateId]) {
+        showToast("ℹ️ 진행중인 견적서가 없어 측정 치수로 새 견적서를 바로 생성합니다.");
+        createNewEstimateFromCamera();
+        return;
+      }
+
+      const est = estimatesStore[latestEstimateId];
+      const preset = CAMERA_PRESETS[activeCameraPresetIdx];
+      const qty = Number(document.getElementById('cam-measured-qty').value) || preset.defaultQty;
+      const unitPrice = Number(document.getElementById('cam-unit-price').value) || preset.defaultPrice;
+      const amount = Math.round(qty * unitPrice);
+
+      est.items.push({
+        name: `[AI카메라 실측] ${preset.name}`,
+        spec: `${preset.spec}·AR측정`,
+        unit: preset.unit,
+        qty,
+        unit_price: unitPrice,
+        amount
+      });
+
+      est.translations = est.translations || [];
+      est.translations.push({
+        raw: `📷 AI 카메라 실측 (${preset.name})`,
+        standard: `자동 측정 수량 ${qty}${preset.unit} 반영`
+      });
+
+      recalculateEstimate(est);
+      const cardEl = document.getElementById(`card-${est.id}`);
+      if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+
+      closeCameraMeasureModal();
+      appendUserBubble(`📷 [AI 카메라 치수 반영] ${preset.name} ${qty}${preset.unit} (${formatNum(amount)}원) 기존 견적서에 추가`);
+      showToast(`✅ 기존 견적서에 ${preset.name} ${qty}${preset.unit}가 합산 반영되었습니다!`);
+    }
+
+    function createNewEstimateFromCamera() {
+      if (currentPlan === 'lite' && liteUsedCount >= LITE_MAX_QUOTA) {
+        closeCameraMeasureModal();
+        document.getElementById('upgrade-reason-banner').textContent = "⚠️ 이번 달 라이트 무료 발행 한도(5건)를 모두 사용하셨습니다. 프리미엄 전환 시 무제한 발행됩니다.";
+        openModal('upgrade-modal');
+        return;
+      }
+
+      const preset = CAMERA_PRESETS[activeCameraPresetIdx];
+      const qty = Number(document.getElementById('cam-measured-qty').value) || preset.defaultQty;
+      const unitPrice = Number(document.getElementById('cam-unit-price').value) || preset.defaultPrice;
+
+      closeCameraMeasureModal();
+
+      const msgText = `📷 [AI 카메라 자동 실측] ${preset.name} ${qty}${preset.unit} 측정 견적 발행`;
+      appendUserBubble(msgText);
+
+      if (currentPlan === 'lite') {
+        liteUsedCount++;
+        updateQuotaDisplay();
+      }
+
+      const estData = {
+        client_name: "박사장",
+        project_title: `[AI카메라 실측] ${preset.name} (${qty}${preset.unit}) 시공 견적서`,
+        detectedRegion: "AI 비전 카메라 자동 실측",
+        translations: [
+          { raw: `📷 카메라 비전 스캔 (${preset.name})`, standard: `실측 수량 ${qty}${preset.unit} 자동 추출` }
+        ],
+        items: [
+          {
+            name: `[AI카메라 실측] ${preset.name}`,
+            spec: `${preset.spec}·AR실측`,
+            unit: preset.unit,
+            qty,
+            unit_price: unitPrice
+          },
+          {
+            name: "현장 시공 기능공(기공) 인건비",
+            spec: "시중노임",
+            unit: "인",
+            qty: 1,
+            unit_price: 280000
+          },
+          {
+            name: "부속 자재 및 공과잡비",
+            spec: "7% 적용",
+            unit: "식",
+            qty: 1,
+            unit_price: 35000
+          }
+        ]
+      };
+
+      finalizeAndShowEstimate(estData, msgText);
+      showToast(`📷 AI 카메라 측정 수치(${qty}${preset.unit})가 반영된 견적서가 발행되었습니다!`);
+    }
+
+    // ================= 기존 사투리·단가·시세·팀방·PDF 핵심 로직 =================
+    const STORAGE_KEY_DICT = 'field_estimate_personal_dict_v1';
+    const DEFAULT_DICTIONARY = [
+      { region: "경상", slang: "쪼매 잘라가", std: "배관 일부 절단 시공" },
+      { region: "전라", slang: "요거 쫌 더 붙여줘", std: "해당 자재 추가 시공" },
+      { region: "전국", slang: "파이프 열다섯 미터 넣어줘", std: "배관 파이프 15m 설치" },
+      { region: "전국", slang: "밸브 두 개 갈아줘", std: "황동 볼밸브 2개 교체" },
+      { region: "충청", slang: "이거 마이 들어갔네", std: "자재 사용량 증가분 반영" },
+      { region: "은어", slang: "헤베 / 루베", std: "㎡ (면적) / ㎥ (부피)" },
+      { region: "은어", slang: "기공 / 조공", std: "기능공 / 보통인부 일당" },
+      { region: "은어", slang: "덴조", std: "천장 석고보드 마감" }
+    ];
+
+    let customDictionary = loadPersonalDictionary();
+
+    function loadPersonalDictionary() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_DICT);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return [...DEFAULT_DICTIONARY];
+    }
+
+    function savePersonalDictionary() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DICT, JSON.stringify(customDictionary));
+      } catch (e) {}
+    }
+
+    const STORAGE_KEY_PRICE = 'field_estimate_custom_prices_v1';
+    const DEFAULT_PRICE_TABLE = [
+      { key: "기공", name: "설비/타일 기능공(기공)", unit: "인", price: 280000 },
+      { key: "조공", name: "보통인부(조공)", unit: "인", price: 180000 },
+      { key: "배관", name: "PB 급수·급탕 배관(15A)", unit: "m", price: 18000 },
+      { key: "밸브", name: "황동 볼밸브 및 부속", unit: "개", price: 25000 },
+      { key: "타일", name: "폴리싱 타일 자재·시공", unit: "㎡", price: 45000 },
+      { key: "방수", name: "욕실 바닥 액체·도막 방수", unit: "식", price: 250000 }
+    ];
+
+    const STORAGE_KEY_MARKET = 'field_estimate_daily_market_v1';
+    const DEFAULT_DAILY_MARKET = [
+      { key: "배관", name: "PB 급수·급탕 배관(15A)", unit: "m", prevPrice: 18000, currentPrice: 18500, trend: "+2.8%", reason: "원자재(PE·구리 부속) 일일 고시 상승" },
+      { key: "동파이프", name: "동파이프 냉매배관(15.88mm)", unit: "m", prevPrice: 14200, currentPrice: 14900, trend: "+4.9%", reason: "LME 국제 전기동 일일 시세 급등 반영" },
+      { key: "전선", name: "HIV 2.5sq 난연 전선 (1롤/100m)", unit: "롤", prevPrice: 46000, currentPrice: 47500, trend: "+3.3%", reason: "구리 원자재 시세 연동 일일 고시" },
+      { key: "밸브", name: "황동 볼밸브 및 부속 (15A KS)", unit: "개", prevPrice: 25000, currentPrice: 25800, trend: "+3.2%", reason: "황동 주물 원가 변동분 자동 반영" },
+      { key: "철근", name: "이형철근 SD400 (D10·톤당 환산)", unit: "본", prevPrice: 8400, currentPrice: 8200, trend: "-2.4%", reason: "국내 제강사 일일 고시단가 인하 반영" },
+      { key: "타일", name: "폴리싱 타일 자재·시공(600각)", unit: "㎡", prevPrice: 45000, currentPrice: 45000, trend: "0.0%", reason: "전일 대비 시세 변동 없음" }
+    ];
+
+    let dailyMarketPrices = loadDailyMarketPrices();
+
+    function loadDailyMarketPrices() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_MARKET);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return [...DEFAULT_DAILY_MARKET];
+    }
+
+    function saveDailyMarketPrices() {
+      try {
+        localStorage.setItem(STORAGE_KEY_MARKET, JSON.stringify(dailyMarketPrices));
+      } catch (e) {}
+    }
+
+    let customPriceTable = loadCustomPriceTable();
+
+    function loadCustomPriceTable() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_PRICE);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return [...DEFAULT_PRICE_TABLE];
+    }
+
+    function persistCustomPriceTable() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRICE, JSON.stringify(customPriceTable));
+      } catch (e) {}
+    }
+
+    function formatNum(num) {
+      return Number(num || 0).toLocaleString('ko-KR');
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      let h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? '오후' : '오전';
+      h = h % 12 || 12;
+      return `${ampm} ${h}:${m}`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-box');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    // ================= 플랜 전환 (라이트 / 프리미엄 / 팀방 5인) =================
+    function switchPlan(plan) {
+      currentPlan = plan;
+      const btnLite = document.getElementById('btn-plan-lite');
+      const btnPro = document.getElementById('btn-plan-pro');
+      const btnTeam = document.getElementById('btn-plan-team');
+      const pill = document.getElementById('plan-pill');
+      const roomTitle = document.getElementById('chat-room-title');
+      const roomBadge = document.getElementById('chat-room-badge');
+      const roomSub = document.getElementById('chat-room-subtitle');
+      const phoneFrame = document.getElementById('phone-frame');
+      const teamSenderBar = document.getElementById('team-sender-bar');
+
+      btnLite.className = "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+      btnPro.className = "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+      btnTeam.className = "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+
+      if (plan === 'lite') {
+        btnLite.className = "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow-xs transition";
+        pill.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+        pill.textContent = "FREE 라이트";
+        roomTitle.textContent = "현장견적AI";
+        roomBadge.className = "text-[10px] px-1.5 py-0.5 bg-emerald-700 text-white rounded font-bold shrink-0";
+        roomBadge.textContent = "LITE 무료";
+        phoneFrame.style.borderColor = "#1e293b";
+        teamSenderBar.classList.add('hidden');
+        document.querySelectorAll('.lock-mark').forEach(el => el.classList.remove('hidden'));
+        document.querySelectorAll('.team-lock-mark').forEach(el => el.classList.remove('hidden'));
+        showToast("🆓 [라이트 무료 체험 모드] 월 5건 기본 발행 모드입니다.");
+      } else if (plan === 'pro') {
+        btnPro.className = "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950 shadow-xs transition";
+        pill.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        pill.textContent = "👑 PREMIUM PRO";
+        roomTitle.textContent = "현장견적AI";
+        roomBadge.className = "text-[10px] px-1.5 py-0.5 bg-slate-900 text-amber-400 rounded font-bold shrink-0";
+        roomBadge.textContent = "👑 PRO 무제한";
+        roomSub.textContent = "무제한 발행 · AI 카메라 정밀 실측 · 사투리 학습";
+        phoneFrame.style.borderColor = "#f59e0b";
+        teamSenderBar.classList.add('hidden');
+        document.querySelectorAll('.lock-mark').forEach(el => el.classList.add('hidden'));
+        document.querySelectorAll('.team-lock-mark').forEach(el => el.classList.remove('hidden'));
+        showToast("👑 [프리미엄 Pro 모드] 무제한 발행 및 맞춤 단가·사투리 사전이 활성화되었습니다.");
+      } else {
+        btnTeam.className = "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-black bg-sky-500 text-slate-950 shadow-xs transition";
+        pill.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30";
+        pill.textContent = "👥 TEAM 5인 단톡방";
+        roomTitle.textContent = "김해 상가 현장 팀방 (6)";
+        roomBadge.className = "text-[10px] px-1.5 py-0.5 bg-sky-700 text-white rounded font-bold shrink-0";
+        roomBadge.textContent = "👥 5인 합산";
+        roomSub.textContent = "정기훈 · 이지훈 · 김무성 · 표유선 · 박태영 · @현장견적AI";
+        phoneFrame.style.borderColor = "#0ea5e9";
+        teamSenderBar.classList.remove('hidden');
+        document.querySelectorAll('.lock-mark').forEach(el => el.classList.add('hidden'));
+        document.querySelectorAll('.team-lock-mark').forEach(el => el.classList.add('hidden'));
+        appendTeamJoinNotice();
+        showToast("👥 [팀방 모드] 정기훈·이지훈·김무성·표유선·박태영 5인 대화방이 열렸습니다.");
+      }
+
+      updateQuotaDisplay();
+      Object.values(estimatesStore).forEach(est => {
+        const cardEl = document.getElementById(`card-${est.id}`);
+        if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+      });
+    }
+
+    function appendTeamJoinNotice() {
+      const container = document.getElementById('chat-container');
+      const notice = document.createElement('div');
+      notice.className = 'flex justify-center';
+      notice.innerHTML = `
+        <div class="bg-sky-950/85 text-sky-100 text-[11px] px-3.5 py-2 rounded-2xl shadow-xs text-center leading-relaxed max-w-[92%]">
+          👥 <b>정기훈 · 이지훈 · 김무성 · 표유선 · 박태영</b> 님이 대화방에 참여했습니다.<br/>
+          <span class="text-sky-300 text-[10px]">5인의 현장 메모·카메라 실측·자재 내역을 @현장견적AI가 자동 합산합니다.</span>
+        </div>
+      `;
+      container.appendChild(notice);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function appendTeamMemberBubble(memberName, roleLabel, text) {
+      const container = document.getElementById('chat-container');
+      const member = TEAM_MEMBERS.find(m => m.name === memberName) || TEAM_MEMBERS[1];
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex items-start gap-2.5';
+      wrapper.innerHTML = `
+        <div class="w-9 h-9 rounded-2xl ${member.color} flex items-center justify-center font-black text-xs shrink-0 mt-0.5 shadow-sm">
+          ${escapeHtml(memberName.slice(0, 3))}
+        </div>
+        <div class="max-w-[80%]">
+          <div class="text-[11px] text-slate-800 font-bold mb-1 ml-1">${escapeHtml(memberName)} <span class="text-[10px] font-normal text-slate-600">(${escapeHtml(roleLabel)})</span></div>
+          <div class="relative bubble-bot bg-white rounded-2xl rounded-tl-sm px-3.5 py-2.5 chat-text text-[13px] text-slate-800 shadow-sm leading-relaxed">
+            ${escapeHtml(text)}
+          </div>
+          <div class="text-[10px] text-slate-600 mt-1 ml-1">${getCurrentTimeStr()}</div>
+        </div>
+      `;
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function updateQuotaDisplay() {
+      const quotaLabel = document.getElementById('quota-label');
+      const quotaValue = document.getElementById('quota-value');
+      const quotaBar = document.getElementById('quota-bar');
+      const quotaHint = document.getElementById('quota-hint');
+      const roomSub = document.getElementById('chat-room-subtitle');
+      const chipBadge = document.getElementById('chip-quota-badge');
+
+      if (currentPlan === 'lite') {
+        const remain = Math.max(0, LITE_MAX_QUOTA - liteUsedCount);
+        const pct = Math.min(100, Math.round((liteUsedCount / LITE_MAX_QUOTA) * 100));
+        quotaLabel.className = "text-emerald-400";
+        quotaLabel.textContent = "라이트(무료) 월 발행 한도";
+        quotaValue.textContent = `${liteUsedCount} / ${LITE_MAX_QUOTA}건 사용중 (잔여 ${remain}건)`;
+        quotaBar.className = remain === 0 ? "h-full bg-red-500 rounded-full transition-all" : "h-full bg-emerald-500 rounded-full transition-all";
+        quotaBar.style.width = `${pct}%`;
+        quotaHint.textContent = remain === 0
+          ? "⚠️ 무료 한도(5건)가 소진되었습니다. 프리미엄 전환 시 무제한 발행됩니다."
+          : "💡 5건 소진 또는 PRO/팀방 전용 기능 클릭 시 업그레이드 창이 실행됩니다.";
+        roomSub.textContent = `이번 달 무료 잔여 ${remain}건 · AI 카메라 실측 지원`;
+        chipBadge.textContent = `무료 잔여 ${remain}건`;
+      } else if (currentPlan === 'pro') {
+        quotaLabel.className = "text-amber-400";
+        quotaLabel.textContent = "프리미엄 PRO (월 39,000원)";
+        quotaValue.textContent = "무제한 발행 · PRO 기능 전체 활성";
+        quotaBar.className = "h-full bg-amber-400 rounded-full transition-all";
+        quotaBar.style.width = "100%";
+        quotaHint.textContent = "✨ AI 카메라 정밀 실측, 개인 사투리 학습 사전, 업체 맞춤 단가표가 활성 상태입니다.";
+        chipBadge.textContent = "👑 PRO 무제한";
+      } else {
+        quotaLabel.className = "text-sky-400";
+        quotaLabel.textContent = "팀방 TEAM (월 79,000원 · 5인 공동)";
+        quotaValue.textContent = "정기훈·이지훈·김무성·표유선·박태영 연동중";
+        quotaBar.className = "h-full bg-sky-400 rounded-full transition-all";
+        quotaBar.style.width = "100%";
+        quotaHint.textContent = "👥 5명의 현장 팀원이 단톡방에 올린 작업·실측·자재 내역을 실시간 합산하고 순이익률을 계산합니다.";
+        chipBadge.textContent = "👥 5인 단톡방 활성";
+      }
+    }
+
+    function handleFeatureAccess(featureKey) {
+      if (featureKey === 'teamMargin' && currentPlan !== 'team') {
+        document.getElementById('upgrade-reason-banner').textContent = "🔒 [5인 현장별 실행 원가·순이익률 집계]는 팀방(Team · 월 79,000원) 전용 기능입니다.";
+        openModal('upgrade-modal');
+        return;
+      }
+      if (currentPlan === 'lite' && featureKey !== 'dict') {
+        const names = {
+          price: "업체별 맞춤 자재·인건비 단가표",
+          consent: "고객 카카오톡 추가공사 전자 동의"
+        };
+        document.getElementById('upgrade-reason-banner').textContent = `🔒 [${names[featureKey] || '해당 기능'}]은 프리미엄(Pro) 이상 플랜 전용 기능입니다.`;
+        openModal('upgrade-modal');
+        return;
+      }
+      if (featureKey === 'dict') openDictModal();
+      else if (featureKey === 'price') openPriceModal();
+      else if (featureKey === 'teamMargin') openTeamMarginModal();
+    }
+
+    function toggleLargeFont() {
+      isLargeFont = !isLargeFont;
+      const frame = document.getElementById('phone-frame');
+      const btn = document.getElementById('font-toggle-btn');
+      if (isLargeFont) {
+        frame.classList.add('large-font-mode');
+        btn.classList.replace('bg-white/90', 'bg-amber-400');
+        showToast("🔍 40~60대 맞춤형 [큰 글씨 모드]가 켜졌습니다.");
+      } else {
+        frame.classList.remove('large-font-mode');
+        btn.classList.replace('bg-amber-400', 'bg-white/90');
+        showToast("기본 글씨 크기로 돌아왔습니다.");
+      }
+    }
+
+    function sendQuickPrompt(index) {
+      if (index === 4) {
+        if (currentPlan !== 'team') switchPlan('team');
+        appendTeamMemberBubble("이지훈", "배관·설비", "소장님, 김해 상가 욕실 배관 쪼매 잘라가 PB 파이프 15m 신설하고 볼밸브 2개 갈았습니다.");
+        setTimeout(() => {
+          appendTeamMemberBubble("김무성", "방수·타일", "바닥 액체·도막 방수 1식 완료했고 타일 10헤베 시공 끝냈습니다.");
+        }, 250);
+        setTimeout(() => {
+          appendTeamMemberBubble("표유선", "전기·마감", "욕실 LED 매입등 및 환풍기 배선·마감 1식 작업했습니다.");
+        }, 500);
+        setTimeout(() => {
+          appendTeamMemberBubble("박태영", "자재·조공", "오늘 조공 1명 투입했고 부속 자재랑 폐기물 반출 1식 처리했습니다.");
+        }, 750);
+        setTimeout(() => {
+          const selectEl = document.getElementById('team-sender-select');
+          if (selectEl) selectEl.value = "정기훈 (현장소장)";
+          const input = document.getElementById('user-input');
+          input.value = QUICK_PROMPTS[4];
+          handleSendMessage(new Event('submit'));
+        }, 1050);
+        return;
+      }
+
+      const input = document.getElementById('user-input');
+      input.value = QUICK_PROMPTS[index];
+      handleSendMessage(new Event('submit'));
+    }
+
+    function simulateVoiceInput() {
+      showToast("🎙️ 사투리 음성 인식 완료: 현장 말투가 그대로 입력되었습니다.");
+      const input = document.getElementById('user-input');
+      input.value = "배관 쪼매 잘라가 파이프 열다섯 미터 넣어주고 밸브 두 개 갈아줘 기공 1명";
+      input.focus();
+    }
+
+    function resetChat() {
+      const container = document.getElementById('chat-container');
+      const firstTwo = Array.from(container.children).slice(0, 2);
+      container.innerHTML = '';
+      firstTwo.forEach(el => container.appendChild(el));
+      if (currentPlan === 'lite') {
+        liteUsedCount = 3;
+        updateQuotaDisplay();
+      } else if (currentPlan === 'team') {
+        appendTeamJoinNotice();
+      }
+      showToast("채팅방이 초기화되었습니다.");
+    }
+
+    function appendUserBubble(text, senderLabel) {
+      const container = document.getElementById('chat-container');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex flex-col items-end';
+      wrapper.innerHTML = `
+        ${senderLabel ? `<span class="text-[10px] text-slate-700 font-bold mb-0.5 mr-1">${escapeHtml(senderLabel)}</span>` : ''}
+        <div class="flex justify-end items-end gap-1.5 w-full">
+          <span class="text-[10px] text-slate-600 mb-1">${getCurrentTimeStr()}</span>
+          <div class="relative bubble-user bg-[#fee500] text-slate-900 rounded-2xl rounded-tr-sm px-3.5 py-2.5 max-w-[80%] chat-text text-[13.5px] font-medium shadow-sm leading-relaxed break-words">
+            ${escapeHtml(text)}
+          </div>
+        </div>
+      `;
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function appendLoadingBubble() {
+      const container = document.getElementById('chat-container');
+      const id = 'loading-' + Date.now();
+      const wrapper = document.createElement('div');
+      wrapper.id = id;
+      wrapper.className = 'flex items-start gap-2.5';
+      wrapper.innerHTML = `
+        <div class="w-9 h-9 rounded-2xl bg-slate-900 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 shadow-sm">
+          <i class="fa-solid fa-helmet-safety text-sm"></i>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-700 font-medium mb-1 ml-1">현장견적AI</div>
+          <div class="relative bubble-bot bg-white rounded-2xl rounded-tl-sm px-4 py-3 text-xs text-slate-700 shadow-sm flex items-center gap-2">
+            <i class="fa-solid fa-circle-notch fa-spin text-amber-500"></i>
+            <span>${currentPlan === 'team' ? '5인 팀원 내역 합산 및 표준화 중...' : '사투리·은어 표준화 및 보안 검증 중...'}</span>
+          </div>
+        </div>
+      `;
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+      return id;
+    }
+
+    function renderEstimateCardHtml(est) {
+      const itemsHtml = est.items.map((item, idx) => `
+        <div class="flex justify-between items-center chat-sub text-xs py-1 border-b border-slate-100 last:border-none">
+          <span class="text-slate-700 truncate pr-2">
+            ${idx + 1}. ${escapeHtml(item.name)} <span class="text-slate-400">(${item.qty}${escapeHtml(item.unit)})</span>
+            ${item.warning ? `<span class="text-[10px] bg-red-100 text-red-700 px-1 rounded font-bold ml-1">${escapeHtml(item.warningText || '±30% 경고')}</span>` : ''}
+          </span>
+          <span class="font-semibold text-slate-900 shrink-0">${formatNum(item.amount)}원</span>
+        </div>
+      `).join('');
+
+      const dialectHtml = (est.translations && est.translations.length > 0)
+        ? `<div class="bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 space-y-1 text-[11px]">
+             <div class="font-black text-amber-900 flex items-center justify-between">
+               <span>🗣️ 사투리·실측 변환 내역</span>
+               <span class="text-[10px] font-bold text-amber-700">${escapeHtml(est.detectedRegion || '현장말투')}</span>
+             </div>
+             ${est.translations.map(t => `
+               <div class="flex items-center justify-between gap-1 text-slate-800 bg-white/80 px-2 py-1 rounded-lg border border-amber-100">
+                 <span class="text-slate-500 line-through truncate">“${escapeHtml(t.raw)}”</span>
+                 <i class="fa-solid fa-arrow-right text-[9px] text-amber-600 shrink-0"></i>
+                 <span class="font-bold text-slate-900 shrink-0">${escapeHtml(t.standard)}</span>
+               </div>
+             `).join('')}
+           </div>`
+        : '';
+
+      const unknownHtml = (est.unknownTerms && est.unknownTerms.length > 0 && !est.unknownConfirmed)
+        ? `<div class="bg-orange-50 border-2 border-orange-400 rounded-xl p-2.5 space-y-2 text-[11px]">
+             <div class="font-black text-orange-900">
+               ❓ AI 미확인 현장 은어 감지 (임의 계산 보류)
+             </div>
+             <p class="text-orange-800 leading-snug">
+               아래 단어는 정확히 이해하지 못해 임의로 변환하지 않았습니다. 표준 작업 용어를 직접 입력해 확인해 주세요.
+             </p>
+             ${est.unknownTerms.map((term, uIdx) => `
+               <div class="flex items-center gap-1.5">
+                 <span class="font-black text-orange-950 bg-orange-200/70 px-2 py-1 rounded-lg shrink-0">“${escapeHtml(term)}”</span>
+                 <input id="unk-input-${est.id}-${uIdx}" type="text" placeholder="표준 작업 용어 (예: 도급 시공 1식)"
+                   class="flex-1 bg-white border border-orange-300 rounded-lg px-2 py-1 text-xs font-medium" />
+               </div>
+             `).join('')}
+             <button onclick="confirmUnknownTerms('${est.id}')" class="w-full py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition">
+               ✅ 표준 용어 확정 및 내 사전에 학습·반영하기
+             </button>
+           </div>`
+        : '';
+
+      const headerBg = est.isTeamMerged ? 'bg-sky-900' : (currentPlan === 'pro' ? 'bg-slate-900' : 'bg-emerald-700');
+      const statusBadge = est.approved
+        ? `<span class="bg-emerald-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">✅ 사장님 승인완료</span>`
+        : `<span class="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">🔒 승인 대기</span>`;
+
+      const customerConsentBanner = est.customerConsent
+        ? `<div class="bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] px-2.5 py-1.5 rounded-lg font-bold">
+             🤝 고객 카톡 전자동의 완료 (${est.customerConsentTime} · IP:${est.customerConsentIp})
+           </div>`
+        : '';
+
+      const taxInfoBanner = est.taxInfo
+        ? `<div class="bg-blue-50 border border-blue-200 text-blue-900 text-[11px] px-2.5 py-1.5 rounded-lg font-bold">
+             🧾 세금계산서 정보 수신됨: ${escapeHtml(est.taxInfo.bizName)} (${escapeHtml(est.taxInfo.email)})
+           </div>`
+        : '';
+
+      const extraWorkBtn = est.isExtraWork
+        ? (currentPlan !== 'lite'
+            ? `<button onclick="openCustomerApprovalModal('${est.id}')" class="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+                 <span>📲 고객에게 카톡 추가공사 동의 요청하기</span>
+               </button>`
+            : `<button onclick="handleFeatureAccess('consent')" class="w-full py-2 px-3 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs rounded-xl border border-amber-300 transition flex items-center justify-center gap-1.5">
+                 <span>🔒 고객 카톡 추가공사 동의 요청 (PRO 전용)</span>
+               </button>`)
+        : '';
+
+      const pdfClickFn = est.approved ? `openPdfModal('${est.id}')` : `openLockedPdfNotice('${est.id}')`;
+
+      return `
+        <div class="${headerBg} text-white px-3.5 py-2.5 rounded-t-xl">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] text-amber-300 font-bold">${est.isTeamMerged ? '👥 5인 팀방(정기훈 외 4명) 합산 견적서' : 'AI 사투리·실측 변환 견적서'}</span>
+            ${statusBadge}
+          </div>
+          <div class="font-bold text-sm truncate">${escapeHtml(est.project_title)}</div>
+        </div>
+        <div class="p-3.5 space-y-2.5">
+          ${dialectHtml}
+          ${unknownHtml}
+          ${est.auditWarning && !est.approved ? `<div class="text-[11px] bg-red-50 border border-red-200 text-red-800 px-2.5 py-1.5 rounded-lg font-bold">⚠️ 이상단가·누락 검증: ${escapeHtml(est.auditWarning)}</div>` : ''}
+          ${customerConsentBanner}
+          ${taxInfoBanner}
+
+          <div class="flex justify-between text-xs text-slate-500 pb-1 border-b border-slate-200">
+            <span>수신: <strong class="text-slate-800">${escapeHtml(est.client_name)} 귀하</strong></span>
+            <span>${est.date}</span>
+          </div>
+          <div class="space-y-0.5 max-h-48 overflow-y-auto pr-1">
+            ${itemsHtml}
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 space-y-1 text-xs border border-slate-200/80">
+            <div class="flex justify-between text-slate-500">
+              <span>공급가액</span>
+              <span>${formatNum(est.supply_total)}원</span>
+            </div>
+            <div class="flex justify-between text-slate-500">
+              <span>부가세(10%)</span>
+              <span>${formatNum(est.vat)}원</span>
+            </div>
+            <div class="flex justify-between text-sm font-black text-slate-900 pt-1 border-t border-slate-200">
+              <span>총 합계</span>
+              <span class="text-blue-600">${formatNum(est.grand_total)}원</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-1.5 pt-0.5">
+            <button onclick="openEditModal('${est.id}')" class="w-full py-2 px-3 ${est.approved ? 'bg-slate-100 hover:bg-slate-200 text-slate-900' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-2xs'} font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+              <span>${est.approved ? '✏️ 변환 용어·금액 확인 및 수정' : '🛡️ 변환 용어·금액 검증 및 사장님 최종 승인'}</span>
+            </button>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="copyKakaoSummaryText('${est.id}')" class="py-2 px-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] rounded-xl transition flex items-center justify-center gap-1">
+                <span>📋 카톡 문구 복사</span>
+              </button>
+              <button onclick="${pdfClickFn}" class="py-2 px-2 ${est.approved ? 'bg-[#fee500] hover:bg-amber-400 text-slate-900 shadow-2xs' : 'bg-slate-200 text-slate-500'} font-bold text-[11px] rounded-xl transition flex items-center justify-center gap-1">
+                <span>${est.approved ? '🔐 보안 직인 PDF' : '🔒 승인 후 PDF'}</span>
+              </button>
+            </div>
+            <button onclick="openTaxInfoModal('${est.id}')" class="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold text-xs rounded-xl border border-indigo-200 transition flex items-center justify-center gap-1.5">
+              <span>🧾 고객 사업자정보 · 세금계산서 요청</span>
+            </button>
+            ${extraWorkBtn}
+          </div>
+        </div>
+      `;
+    }
+
+    function openLockedPdfNotice(estId) {
+      showToast("🔒 오발송 방지를 위해 사장님 최종 검토·승인 후 보안 직인 PDF를 발행할 수 있습니다.");
+      openEditModal(estId);
+    }
+
+    function confirmUnknownTerms(estId) {
+      const est = estimatesStore[estId];
+      if (!est || !est.unknownTerms) return;
+
+      let addedCount = 0;
+      est.unknownTerms.forEach((rawTerm, idx) => {
+        const inputEl = document.getElementById(`unk-input-${estId}-${idx}`);
+        const mappedStd = inputEl ? inputEl.value.trim() : '';
+        if (mappedStd) {
+          est.translations = est.translations || [];
+          est.translations.push({ raw: rawTerm, standard: mappedStd });
+          est.items.unshift({
+            name: mappedStd,
+            spec: "사용자확인",
+            unit: "식",
+            qty: 1,
+            unit_price: 120000,
+            amount: 120000
+          });
+          if (!customDictionary.some(d => d.slang === rawTerm)) {
+            customDictionary.unshift({ region: "학습됨", slang: rawTerm, std: mappedStd });
+          }
+          addedCount++;
+        }
+      });
+
+      if (addedCount === 0) {
+        showToast("⚠️ 확인하실 표준 작업 용어를 최소 1개 이상 입력해 주세요.");
+        return;
+      }
+
+      savePersonalDictionary();
+      est.unknownConfirmed = true;
+      recalculateEstimate(est);
+
+      const cardEl = document.getElementById(`card-${est.id}`);
+      if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+      showToast(`✅ ${addedCount}개 현장 용어가 견적서에 반영되고 내 사전에 학습되었습니다!`);
+    }
+
+    function appendBotEstimateCard(est) {
+      const container = document.getElementById('chat-container');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex items-start gap-2.5';
+      wrapper.innerHTML = `
+        <div class="w-9 h-9 rounded-2xl bg-slate-900 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 shadow-sm">
+          <i class="fa-solid fa-helmet-safety text-sm"></i>
+        </div>
+        <div class="w-[85%]">
+          <div class="text-[11px] text-slate-700 font-medium mb-1 ml-1">현장견적AI</div>
+          <div id="card-${est.id}" class="bg-white rounded-2xl rounded-tl-sm shadow-md overflow-hidden border border-slate-200/80">
+            ${renderEstimateCardHtml(est)}
+          </div>
+          <div class="text-[10px] text-slate-600 mt-1 ml-1">${getCurrentTimeStr()}</div>
+        </div>
+      `;
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function handleSendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('user-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (text.includes("팀방 합산") && currentPlan !== 'team') {
+        switchPlan('team');
+      }
+
+      if (currentPlan === 'lite' && liteUsedCount >= LITE_MAX_QUOTA) {
+        document.getElementById('upgrade-reason-banner').textContent = "⚠️ 이번 달 라이트 무료 발행 한도(5건)를 모두 사용하셨습니다. 프리미엄 전환 시 무제한 발행됩니다.";
+        openModal('upgrade-modal');
+        return;
+      }
+
+      input.value = '';
+      const senderSelect = document.getElementById('team-sender-select');
+      const senderLabel = currentPlan === 'team' && senderSelect ? senderSelect.value : '';
+      appendUserBubble(text, senderLabel);
+
+      if (currentPlan === 'lite') {
+        liteUsedCount++;
+        updateQuotaDisplay();
+      }
+
+      const loadingId = appendLoadingBubble();
+
+      try {
+        const estimateData = await fetchEstimateFromGemini(text);
+        document.getElementById(loadingId)?.remove();
+        finalizeAndShowEstimate(estimateData, text);
+      } catch (err) {
+        document.getElementById(loadingId)?.remove();
+        const fallbackData = fallbackLocalParser(text);
+        finalizeAndShowEstimate(fallbackData, text);
+      }
+    }
+
+    function finalizeAndShowEstimate(est, rawText) {
+      const estId = 'est_' + Date.now();
+      est.id = estId;
+      latestEstimateId = estId;
+      est.rawText = rawText;
+      est.auditHash = 'DOC-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      est.sealSerial = 'SEAL-' + Date.now().toString().slice(-6) + '-' + Math.random().toString(36).substring(2, 5).toUpperCase();
+      est.date = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+
+      est.items.forEach(item => {
+        if (item.name.includes('[AI카메라 실측]')) return;
+        const matchedCustom = customPriceTable.find(cp => item.name.includes(cp.key) || cp.name.includes(item.name));
+        if (matchedCustom) {
+          item.unit_price = matchedCustom.price;
+          if (matchedCustom.unit) item.unit = matchedCustom.unit;
+          return;
+        }
+        const matchedMarket = dailyMarketPrices.find(mp => item.name.includes(mp.key) || mp.name.includes(item.name));
+        if (matchedMarket) {
+          item.unit_price = matchedMarket.currentPrice;
+        }
+      });
+
+      est.translations = est.translations || [];
+      customDictionary.forEach(entry => {
+        if (rawText.includes(entry.slang) && !est.translations.some(t => t.raw === entry.slang)) {
+          est.translations.push({ raw: entry.slang, standard: entry.std });
+        }
+      });
+
+      runSanityCheck(est);
+      recalculateEstimate(est);
+      est.initial_grand_total = est.grand_total;
+      estimatesStore[estId] = est;
+      appendBotEstimateCard(est);
+    }
+
+    function runSanityCheck(est) {
+      const stdRates = { "기공": 280000, "조공": 180000, "배관": 18000, "밸브": 25000, "타일": 45000, "방수": 250000 };
+      const warnings = [];
+      est.items.forEach(item => {
+        for (const [key, stdPrice] of Object.entries(stdRates)) {
+          if (item.name.includes(key)) {
+            const diffRatio = (item.unit_price - stdPrice) / stdPrice;
+            if (Math.abs(diffRatio) >= 0.3) {
+              const pct = Math.round(diffRatio * 100);
+              item.warning = true;
+              item.warningText = pct > 0 ? `표준단가 +${pct}% 초과` : `표준단가 ${pct}% 미달`;
+              warnings.push(`'${item.name}' 단가가 지역 표준가 대비 ${pct > 0 ? '+' : ''}${pct}% 차이`);
+            }
+          }
+        }
+      });
+      if (warnings.length > 0) est.auditWarning = warnings.join(" / ");
+    }
+
+    async function fetchEstimateFromGemini(userText) {
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const dictContext = customDictionary.map(d => `'${d.slang}' -> '${d.std}'`).join(', ');
+      const systemInstruction = `당신은 대한민국 전국(경상도·전라도·충청도) 건설·설비·인테리어 현장 사투리 및 은어 인식 견적 전문가입니다.
+현장 작업자가 카카오톡으로 보낸 사투리/은어 메모를 분석해 표준 작업 용어 변환 내역과 견적 항목을 JSON으로 추출하세요.
+[사용자 개인 사전 학습 데이터]: ${dictContext}
+[필수 규칙]:
+1. 사투리·현장 말투 변환:
+   - "배관 쪼매 잘라가" -> "배관 일부 절단"
+   - "요거 쫌 더 붙여줘" -> "해당 자재 추가 시공"
+   - "파이프 열다섯 미터 넣어줘" -> "파이프 15m 설치"
+   - "밸브 두 개 갈아줘" -> "밸브 2개 교체"
+   - "이거 마이 들어갔네" -> "자재 사용량 증가"
+   - "헤베" -> "㎡", "루베" -> "㎥", "기공/조공" -> "기능공/보통인부"
+2. 입력 문장에서 변환된 원문 표현과 표준 작업 용어 쌍을 translations 배열에 모두 기록하세요.
+3. 만약 '야리끼리', '데모도', '공구리', '시마이' 등 문맥상 의미가 불확실하거나 사용자 확인이 필요한 은어가 있으면 임의로 단가를 매기지 말고 unknownTerms 배열에 원문 단어를 담아 사용자에게 확인받으세요.
+4. 표준 단가(금액 미기재 시): 기공 280000원/인, 조공 180000원/인, 배관 18000원/m, 밸브 25000원/개, 타일 45000원/㎡, 방수 250000원/식.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: userText }] }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              client_name: { type: "STRING" },
+              project_title: { type: "STRING" },
+              detectedRegion: { type: "STRING" },
+              translations: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    raw: { type: "STRING" },
+                    standard: { type: "STRING" }
+                  },
+                  required: ["raw", "standard"]
+                }
+              },
+              unknownTerms: {
+                type: "ARRAY",
+                items: { type: "STRING" }
+              },
+              items: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    name: { type: "STRING" },
+                    spec: { type: "STRING" },
+                    unit: { type: "STRING" },
+                    qty: { type: "NUMBER" },
+                    unit_price: { type: "NUMBER" }
+                  },
+                  required: ["name", "spec", "unit", "qty", "unit_price"]
+                }
+              }
+            },
+            required: ["client_name", "project_title", "items"]
+          }
+        }
+      };
+
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('API Error');
+      const result = await res.json();
+      const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!jsonText) throw new Error('Empty');
+      return JSON.parse(jsonText);
+    }
+
+    function fallbackLocalParser(text) {
+      let client = "고객님";
+      const clientMatch = text.match(/([가-힣]{2,4}(?:사장|소장|팀장|고객|대표))/);
+      if (clientMatch) client = clientMatch[1];
+
+      const translations = [];
+      const unknownTerms = [];
+      let detectedRegion = "현장 표준";
+
+      if (text.includes("쪼매 잘라가")) {
+        detectedRegion = "경상도 방언 인식";
+        translations.push({ raw: "배관 쪼매 잘라가", standard: "배관 일부 절단 시공" });
+      }
+      if (text.includes("열다섯 미터")) {
+        translations.push({ raw: "파이프 열다섯 미터 넣어주고", standard: "파이프 15m 설치" });
+      }
+      if (text.includes("갈아줘") || text.includes("갈아주고")) {
+        detectedRegion = text.includes("쪼매") ? detectedRegion : "전라도 방언 인식";
+        translations.push({ raw: "밸브 두 개 갈아주고", standard: "황동 볼밸브 2개 교체" });
+      }
+      if (text.includes("쫌 더 붙여줘")) {
+        detectedRegion = "전라도 방언 인식";
+        translations.push({ raw: "요거 쫌 더 붙여줘", standard: "해당 부속 자재 추가 시공" });
+      }
+      if (text.includes("마이 들어갔네")) {
+        detectedRegion = "충청도 방언 인식";
+        translations.push({ raw: "이거 마이 들어갔네", standard: "자재 사용량 증가분 반영" });
+      }
+      if (text.includes("헤베")) {
+        translations.push({ raw: "타일 20헤베", standard: "타일 시공 20㎡" });
+      }
+
+      ["야리끼리", "데모도", "공구리", "시마이"].forEach(slang => {
+        if (text.includes(slang)) {
+          const learned = customDictionary.find(d => d.slang === slang);
+          if (learned) {
+            translations.push({ raw: slang, standard: learned.std });
+          } else {
+            unknownTerms.push(slang);
+          }
+        }
+      });
+
+      if (text.includes("야리끼리") || text.includes("데모도")) {
+        return {
+          client_name: client,
+          project_title: "김해 공장 천장 마감 공사 (용어 확인 필요)",
+          detectedRegion: "현장 은어 감지",
+          translations: [{ raw: "덴조 마감 10헤베", standard: "천장 석고보드 마감 10㎡" }],
+          unknownTerms,
+          items: [
+            { name: "천장 석고보드 마감 시공", spec: "9.5T", unit: "㎡", qty: 10, unit_price: 35000 }
+          ]
+        };
+      }
+
+      if (text.includes("팀방")) {
+        return {
+          client_name: "박사장",
+          project_title: "[5인 팀방 합산] 김해 상가 설비·방수·전기 통합 견적서",
+          detectedRegion: "5인 단톡방 합산",
+          translations: [
+            { raw: "배관 쪼매 잘라가", standard: "배관 일부 절단 시공" },
+            { raw: "타일 10헤베", standard: "타일 시공 10㎡" }
+          ],
+          items: [
+            { name: "[이지훈] PB 배관 신설 및 볼밸브 교체", spec: "15A", unit: "m", qty: 15, unit_price: 22000 },
+            { name: "[김무성] 욕실 도막 방수 및 타일 시공", spec: "10㎡", unit: "식", qty: 1, unit_price: 520000 },
+            { name: "[표유선] 욕실 LED 매입등 및 환풍기 배선", spec: "1식", unit: "식", qty: 1, unit_price: 280000 },
+            { name: "[박태영] 보통인부(조공) 및 폐기물 반출", spec: "1일", unit: "인", qty: 1, unit_price: 240000 },
+            { name: "[정기훈] 현장 감리 및 공과잡비", spec: "7% 적용", unit: "식", qty: 1, unit_price: 110000 }
+          ]
+        };
+      }
+
+      if (text.includes("갈아주고") || text.includes("쫌 더 붙여줘")) {
+        return {
+          client_name: client,
+          project_title: "광주 상무지구 현장 밸브 교체 및 추가 시공",
+          detectedRegion,
+          translations,
+          items: [
+            { name: "황동 볼밸브 교체 시공", spec: "15A KS", unit: "개", qty: 2, unit_price: 25000 },
+            { name: "부속 자재 추가 시공분", spec: "현장추가", unit: "식", qty: 1, unit_price: 65000 },
+            { name: "보통인부(조공) 노무비", spec: "시중노임", unit: "인", qty: 1, unit_price: 180000 },
+            { name: "잡자재 및 공과잡비", spec: "7% 적용", unit: "식", qty: 1, unit_price: 21000 }
+          ]
+        };
+      }
+
+      if (text.includes("타일")) {
+        return {
+          client_name: client,
+          project_title: "천안 아파트 거실 타일 시공 및 자재 증량분",
+          detectedRegion,
+          translations,
+          items: [
+            { name: "폴리싱 타일 시공 (자재 사용량 증가 반영)", spec: "600*600각", unit: "㎡", qty: 20, unit_price: 45000 },
+            { name: "타일 압착시멘트 및 줄눈재", spec: "20kg/포", unit: "포", qty: 5, unit_price: 16000 },
+            { name: "타일 기능공(기공) 인건비", spec: "시중노임", unit: "인", qty: 1, unit_price: 280000 },
+            { name: "잡자재 및 공과잡비", spec: "7% 적용", unit: "식", qty: 1, unit_price: 88000 }
+          ]
+        };
+      }
+
+      return {
+        client_name: client,
+        project_title: "김해 내동 상가 배관 일부 절단 및 파이프 설치",
+        detectedRegion,
+        translations: translations.length ? translations : [
+          { raw: "배관 쪼매 잘라가", standard: "배관 일부 절단 시공" },
+          { raw: "파이프 열다섯 미터 넣어주고", standard: "파이프 15m 설치" }
+        ],
+        items: [
+          { name: "기존 배관 일부 절단 및 철거 정리", spec: "15A 기준", unit: "식", qty: 1, unit_price: 60000 },
+          { name: "PB 급수·급탕 파이프 설치", spec: "15A", unit: "m", qty: 15, unit_price: 18000 },
+          { name: "설비 기능공(기공) 인건비", spec: "경남노임", unit: "인", qty: 1, unit_price: 280000 },
+          { name: "잡자재 및 공과잡비", spec: "소모품·7%", unit: "식", qty: 1, unit_price: 43000 }
+        ]
+      };
+    }
+
+    function recalculateEstimate(est) {
+      let supply = 0;
+      est.items.forEach(item => {
+        item.qty = Number(item.qty) || 0;
+        item.unit_price = Number(item.unit_price) || 0;
+        item.amount = Math.round(item.qty * item.unit_price);
+        supply += item.amount;
+      });
+      est.supply_total = supply;
+      est.vat = Math.round(supply * 0.1);
+      est.grand_total = est.supply_total + est.vat;
+    }
+
+    function copyKakaoSummaryText(estId) {
+      const est = estimatesStore[estId];
+      if (!est) return;
+      const lines = est.items.map((i, idx) => `${idx + 1}. ${i.name} (${i.qty}${i.unit}): ${formatNum(i.amount)}원`).join('\n');
+      const summaryText = `[견적 안내 - (주)경남현장설비]\n수신: ${est.client_name} 귀하\n공사명: ${est.project_title}\n--------------------\n${lines}\n--------------------\n공급가액: ${formatNum(est.supply_total)}원\n부가세(10%): ${formatNum(est.vat)}원\n총 합계금액: ${formatNum(est.grand_total)}원\n보안인증코드: ${est.sealSerial}`;
+      const textarea = document.createElement('textarea');
+      textarea.value = summaryText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast("📋 고객 전달용 카톡 요약 문구가 복사되었습니다!");
+    }
+
+    // ================= 검증 · 수정 · 사장님 승인 모달 =================
+    function openEditModal(estId) {
+      const est = estimatesStore[estId];
+      if (!est) return;
+      currentEditingId = estId;
+      document.getElementById('edit-client').value = est.client_name;
+      document.getElementById('edit-title').value = est.project_title;
+      document.getElementById('edit-initial-total').textContent = `${formatNum(est.initial_grand_total)}원`;
+
+      const warnBox = document.getElementById('edit-warning-box');
+      if (est.auditWarning) {
+        warnBox.classList.remove('hidden');
+        document.getElementById('edit-warning-text').textContent = est.auditWarning;
+      } else {
+        warnBox.classList.add('hidden');
+      }
+
+      document.getElementById('supplier-liability-check').checked = Boolean(est.approved);
+      tempEditItems = est.items.map(item => ({ ...item }));
+      renderEditItems();
+      openModal('edit-modal');
+    }
+
+    function renderEditItems() {
+      const listEl = document.getElementById('edit-items-list');
+      listEl.innerHTML = tempEditItems.map((item, idx) => `
+        <div class="bg-slate-50 border ${item.warning ? 'border-red-300 bg-red-50/40' : 'border-slate-200'} rounded-xl p-3 space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" value="${escapeHtml(item.name)}" onchange="updateTempItem(${idx}, 'name', this.value)"
+              class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900" />
+            <button type="button" onclick="removeEditItem(${idx})" class="text-slate-400 hover:text-red-500 px-1.5">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <span class="text-[10px] text-slate-500 block">수량 (${escapeHtml(item.unit)})</span>
+              <input type="number" step="0.1" value="${item.qty}" oninput="updateTempItem(${idx}, 'qty', this.value)"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-right font-semibold" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block">단가 (원)</span>
+              <input type="number" step="1000" value="${item.unit_price}" oninput="updateTempItem(${idx}, 'unit_price', this.value)"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-right font-semibold" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block">금액 (원)</span>
+              <div id="temp-amt-${idx}" class="w-full bg-slate-200/70 rounded-lg px-2 py-1 text-right font-bold text-slate-800">
+                ${formatNum(item.qty * item.unit_price)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      updateEditTotalsDisplay();
+    }
+
+    function updateTempItem(idx, field, val) {
+      if (field === 'name') {
+        tempEditItems[idx].name = val;
+      } else {
+        tempEditItems[idx][field] = Number(val) || 0;
+        tempEditItems[idx].warning = false;
+        const amtEl = document.getElementById(`temp-amt-${idx}`);
+        if (amtEl) amtEl.textContent = formatNum(Math.round(tempEditItems[idx].qty * tempEditItems[idx].unit_price));
+      }
+      updateEditTotalsDisplay();
+    }
+
+    function addEditItem() {
+      tempEditItems.push({ name: "추가 자재/시공 항목", spec: "1식", unit: "식", qty: 1, unit_price: 50000, amount: 50000 });
+      renderEditItems();
+    }
+
+    function removeEditItem(idx) {
+      if (tempEditItems.length <= 1) return showToast("최소 1개 이상의 품목이 필요합니다.");
+      tempEditItems.splice(idx, 1);
+      renderEditItems();
+    }
+
+    function updateEditTotalsDisplay() {
+      let supply = 0;
+      tempEditItems.forEach(i => supply += Math.round((Number(i.qty) || 0) * (Number(i.unit_price) || 0)));
+      const vat = Math.round(supply * 0.1);
+      document.getElementById('edit-supply-total').textContent = `${formatNum(supply)}원`;
+      document.getElementById('edit-vat-total').textContent = `${formatNum(vat)}원`;
+      document.getElementById('edit-grand-total').textContent = `${formatNum(supply + vat)}원`;
+    }
+
+    function approveAndSaveEstimate() {
+      if (!document.getElementById('supplier-liability-check').checked) {
+        showToast("⚠️ [공급자 최종 검토 및 책임 확인] 체크박스에 동의하셔야 승인됩니다.");
+        return;
+      }
+      const est = estimatesStore[currentEditingId];
+      if (!est) return;
+      est.client_name = document.getElementById('edit-client').value.trim() || '고객님';
+      est.project_title = document.getElementById('edit-title').value.trim() || '현장 시공 견적서';
+
+      let learnedNew = false;
+      tempEditItems.forEach((editedItem, idx) => {
+        const prevItem = est.items[idx];
+        if (prevItem && prevItem.name !== editedItem.name && editedItem.name.trim()) {
+          if (!customDictionary.some(d => d.slang === prevItem.name)) {
+            customDictionary.unshift({ region: "수정학습", slang: prevItem.name, std: editedItem.name.trim() });
+            learnedNew = true;
+          }
+        }
+      });
+      if (learnedNew) savePersonalDictionary();
+
+      est.items = tempEditItems.map(item => ({ ...item, warning: false, warningText: '' }));
+      est.auditWarning = '';
+      est.approved = true;
+      est.approvedTime = new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      recalculateEstimate(est);
+
+      const cardEl = document.getElementById(`card-${est.id}`);
+      if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+
+      closeModal('edit-modal');
+      showToast(learnedNew
+        ? "✅ 승인 완료! 수정하신 용어가 나만의 사전에 자동 학습되었습니다."
+        : "✅ 사장님 최종 승인 및 보안 직인 견적서 발행이 완료되었습니다.");
+      openPdfModal(est.id);
+    }
+
+    // ================= 고객 추가공사 동의 & 사전·단가표 =================
+    function openCustomerApprovalModal(estId) {
+      const est = estimatesStore[estId];
+      if (!est) return;
+      currentCustomerModalId = estId;
+      document.getElementById('cust-req-time').textContent = getCurrentTimeStr();
+      document.getElementById('cust-proj-title').textContent = est.project_title;
+      document.getElementById('cust-grand-total').textContent = `${formatNum(est.grand_total)}원`;
+      document.getElementById('cust-items-box').innerHTML = est.items.map(i => `
+        <div class="flex justify-between">
+          <span>• ${escapeHtml(i.name)} (${i.qty}${escapeHtml(i.unit)})</span>
+          <span class="font-bold">${formatNum(i.amount)}원</span>
+        </div>
+      `).join('');
+      openModal('customer-approval-modal');
+    }
+
+    function handleCustomerDecision(isAgreed) {
+      const est = estimatesStore[currentCustomerModalId];
+      if (!est) return;
+      const nowStr = new Date().toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      closeModal('customer-approval-modal');
+      if (isAgreed) {
+        est.customerConsent = true;
+        est.customerConsentTime = nowStr;
+        est.customerConsentIp = "211.234.118.42";
+        const cardEl = document.getElementById(`card-${est.id}`);
+        if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+        showToast(`✅ 고객 전자 동의 완료 (${nowStr} · IP 기록됨)`);
+      } else {
+        showToast("❌ 고객님이 추가 공사 항목을 보류했습니다.");
+      }
+    }
+
+    function openDictModal() {
+      document.getElementById('dict-list').innerHTML = customDictionary.map((d, idx) => `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHtml(d.region || '사용자')}</span>
+            <span class="font-black text-amber-700">“${escapeHtml(d.slang)}”</span>
+            <i class="fa-solid fa-arrow-right text-[10px] text-slate-400"></i>
+            <span class="font-semibold text-slate-800">${escapeHtml(d.std)}</span>
+          </div>
+          <button onclick="removeDict(${idx})" class="text-slate-400 hover:text-red-500 ml-2"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      `).join('');
+      openModal('dict-modal');
+    }
+
+    function addCustomDict() {
+      const region = document.getElementById('dict-region').value;
+      const slang = document.getElementById('dict-slang').value.trim();
+      const std = document.getElementById('dict-std').value.trim();
+      if (!slang || !std) return showToast("사투리/은어와 표준 작업 용어를 모두 입력해 주세요.");
+      customDictionary.unshift({ region, slang, std });
+      savePersonalDictionary();
+      document.getElementById('dict-slang').value = '';
+      document.getElementById('dict-std').value = '';
+      openDictModal();
+      showToast(`🗣️ '${slang}' → '${std}' 용어가 내 사전에 저장되었습니다.`);
+    }
+
+    function removeDict(idx) {
+      customDictionary.splice(idx, 1);
+      savePersonalDictionary();
+      openDictModal();
+    }
+
+    function openPriceModal() {
+      document.getElementById('custom-price-list').innerHTML = customPriceTable.map((p, idx) => `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs gap-2">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-slate-900 truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] text-slate-500">단위: ${escapeHtml(p.unit)} · 키워드: ${escapeHtml(p.key)}</div>
+          </div>
+          <input id="cp-input-${idx}" type="number" step="1000" value="${p.price}"
+            class="w-24 bg-white border border-slate-300 rounded-lg px-2 py-1 text-right font-bold text-slate-900" />
+          <button type="button" onclick="removeCustomPriceItem(${idx})" class="text-slate-400 hover:text-red-500 px-1" title="삭제">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      `).join('');
+      openModal('price-modal');
+    }
+
+    function addCustomPriceItem() {
+      const nameInput = document.getElementById('cp-new-name');
+      const unitInput = document.getElementById('cp-new-unit');
+      const priceInput = document.getElementById('cp-new-price');
+      const name = nameInput.value.trim();
+      const unit = unitInput.value.trim() || '식';
+      const price = Number(priceInput.value);
+
+      if (!name || !price || price <= 0) {
+        showToast("⚠️ 품목명과 단가(원)를 정확히 입력해 주세요.");
+        return;
+      }
+
+      const key = name.split(' ')[0].replace(/[^가-힣a-zA-Z0-9]/g, '') || name;
+      customPriceTable.unshift({ key, name, unit, price });
+      persistCustomPriceTable();
+      nameInput.value = '';
+      unitInput.value = '';
+      priceInput.value = '';
+      openPriceModal();
+      showToast(`🏷️ '${name}' (${formatNum(price)}원/${unit}) 단가가 추가되었습니다.`);
+    }
+
+    function removeCustomPriceItem(idx) {
+      if (customPriceTable.length <= 1) {
+        showToast("최소 1개 이상의 기준 단가가 필요합니다.");
+        return;
+      }
+      customPriceTable.splice(idx, 1);
+      persistCustomPriceTable();
+      openPriceModal();
+    }
+
+    function saveCustomPriceTable() {
+      customPriceTable.forEach((p, idx) => {
+        const inputEl = document.getElementById(`cp-input-${idx}`);
+        if (inputEl) {
+          const val = Number(inputEl.value);
+          if (val > 0) p.price = val;
+        }
+      });
+      persistCustomPriceTable();
+      closeModal('price-modal');
+      showToast("🏷️ 업체 맞춤형 단가표가 저장되었습니다.");
+    }
+
+    // ================= AI 일일 변동 자재 단가 자동 업데이트 =================
+    function openMarketSyncModal() {
+      renderMarketPriceList();
+      openModal('market-sync-modal');
+    }
+
+    function renderMarketPriceList() {
+      const listEl = document.getElementById('market-price-list');
+      listEl.innerHTML = dailyMarketPrices.map(m => {
+        const diff = m.currentPrice - m.prevPrice;
+        const badgeClass = diff > 0
+          ? 'bg-red-100 text-red-700'
+          : (diff < 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600');
+        const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '―');
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-black text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${badgeClass} shrink-0">${arrow} ${escapeHtml(m.trend)}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5 truncate">${escapeHtml(m.reason)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] text-slate-400 line-through">${formatNum(m.prevPrice)}원</div>
+              <div class="text-sm font-black text-slate-900">${formatNum(m.currentPrice)}원 <span class="text-[10px] font-normal text-slate-500">/${escapeHtml(m.unit)}</span></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAutoDailySync(isOn) {
+      const textEl = document.getElementById('auto-sync-status-text');
+      if (textEl) textEl.textContent = isOn ? '자동 ON' : '수동 OFF';
+      showToast(isOn
+        ? "🤖 매일 오전 08:30 일일 변동 자재 시세 자동 업데이트가 켜졌습니다."
+        : "일일 시세 자동 동기화가 일시 중지되었습니다.");
+    }
+
+    async function runAiDailyPriceUpdate() {
+      const btn = document.getElementById('btn-run-ai-sync');
+      const statusEl = document.getElementById('market-last-updated');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>AI 시세 수집중...</span>`;
+
+      await new Promise(r => setTimeout(r, 700));
+
+      dailyMarketPrices = dailyMarketPrices.map(item => {
+        const deltaSteps = [-500, 300, 600, 800, -300];
+        const delta = item.key === '타일' ? 0 : deltaSteps[Math.floor(Math.random() * deltaSteps.length)];
+        const nextPrice = Math.max(1000, item.currentPrice + delta);
+        const pct = item.currentPrice > 0 ? (((nextPrice - item.currentPrice) / item.currentPrice) * 100).toFixed(1) : '0.0';
+        return {
+          ...item,
+          prevPrice: item.currentPrice,
+          currentPrice: nextPrice,
+          trend: Number(pct) > 0 ? `+${pct}%` : `${pct}%`,
+          reason: `오늘(${new Date().toLocaleDateString('ko-KR')}) AI 실시간 원자재·물가 고시 자동 갱신`
+        };
+      });
+
+      saveDailyMarketPrices();
+      renderMarketPriceList();
+
+      const nowStr = getCurrentTimeStr();
+      statusEl.textContent = `마지막 동기화: 방금 전 (${nowStr}) AI 시세 업데이트 완료`;
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i><span>지금 AI 시세 갱신</span>`;
+      showToast("📈 오늘자 변동 자재(배관·동파이프·전선·밸브·철근) AI 시세가 갱신되었습니다!");
+    }
+
+    function applyMarketPricesToAll() {
+      dailyMarketPrices.forEach(mp => {
+        const existing = customPriceTable.find(cp => cp.key === mp.key);
+        if (existing) {
+          existing.price = mp.currentPrice;
+        } else {
+          customPriceTable.push({ key: mp.key, name: mp.name, unit: mp.unit, price: mp.currentPrice });
+        }
+      });
+      persistCustomPriceTable();
+
+      let updatedCards = 0;
+      Object.values(estimatesStore).forEach(est => {
+        if (!est.approved) {
+          let changed = false;
+          est.items.forEach(item => {
+            const matched = dailyMarketPrices.find(mp => item.name.includes(mp.key) || mp.name.includes(item.name));
+            if (matched && item.unit_price !== matched.currentPrice) {
+              item.unit_price = matched.currentPrice;
+              changed = true;
+            }
+          });
+          if (changed) {
+            recalculateEstimate(est);
+            const cardEl = document.getElementById(`card-${est.id}`);
+            if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+            updatedCards++;
+          }
+        }
+      });
+
+      closeModal('market-sync-modal');
+      showToast(updatedCards > 0
+        ? `✅ 최신 일일 시세가 단가표 및 진행중인 견적서 ${updatedCards}건에 즉시 반영되었습니다!`
+        : "✅ 최신 일일 자재 시세가 내 단가표에 저장되었습니다. 다음 견적부터 자동 적용됩니다.");
+    }
+
+    // ================= 5인 팀방 원가·이익률 실시간 연동 대시보드 =================
+    function openTeamMarginModal() {
+      const targetEst = (latestEstimateId && estimatesStore[latestEstimateId]) ? estimatesStore[latestEstimateId] : null;
+      const billedTotal = targetEst ? targetEst.grand_total : 1628000;
+      const titleText = targetEst ? `📊 ${targetEst.project_title}` : "📊 김해 상가 현장 5인 실행 정산표";
+
+      const costLee = Math.round(billedTotal * 0.21);
+      const costKim = Math.round(billedTotal * 0.19);
+      const costPyo = Math.round(billedTotal * 0.12);
+      const costPark = Math.round(billedTotal * 0.10);
+      const totalCost = costLee + costKim + costPyo + costPark;
+      const netProfit = billedTotal - totalCost;
+      const marginRate = billedTotal > 0 ? ((netProfit / billedTotal) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('tm-project-title').textContent = titleText;
+      document.getElementById('tm-summary-box').innerHTML = `
+        <div class="flex justify-between"><span>• 정기훈(소장) 고객 청구 합계 (VAT포함)</span><b class="text-slate-900">${formatNum(billedTotal)}원</b></div>
+        <div class="flex justify-between"><span>• 이지훈(배관·설비) 노무·자재 실비</span><span class="text-red-600 font-semibold">- ${formatNum(costLee)}원</span></div>
+        <div class="flex justify-between"><span>• 김무성(방수·타일) 노무·자재 실비</span><span class="text-red-600 font-semibold">- ${formatNum(costKim)}원</span></div>
+        <div class="flex justify-between"><span>• 표유선(전기·마감) 자재·시공 실비</span><span class="text-red-600 font-semibold">- ${formatNum(costPyo)}원</span></div>
+        <div class="flex justify-between"><span>• 박태영(자재·조공) 일당 및 운반 실비</span><span class="text-red-600 font-semibold">- ${formatNum(costPark)}원</span></div>
+        <div class="flex justify-between pt-2 border-t border-sky-200 text-sm font-black">
+          <span>5인 현장 예상 순이익 (이익률 ${marginRate}%)</span>
+          <span class="text-emerald-700">+ ${formatNum(netProfit)}원</span>
+        </div>
+      `;
+      openModal('team-margin-modal');
+    }
+
+    // ================= 세금계산서·사업자정보 수집 모달 =================
+    function openTaxInfoModal(estId) {
+      const est = estimatesStore[estId];
+      if (!est) return;
+      currentTaxModalId = estId;
+      if (est.taxInfo) {
+        document.getElementById('tax-biz-name').value = est.taxInfo.bizName;
+        document.getElementById('tax-biz-num').value = est.taxInfo.bizNum;
+        document.getElementById('tax-ceo-name').value = est.taxInfo.ceoName;
+        document.getElementById('tax-email').value = est.taxInfo.email;
+      }
+      openModal('tax-info-modal');
+    }
+
+    function submitTaxInfoCollection() {
+      const est = estimatesStore[currentTaxModalId];
+      if (!est) return;
+      const bizName = document.getElementById('tax-biz-name').value.trim();
+      const bizNum = document.getElementById('tax-biz-num').value.trim();
+      const ceoName = document.getElementById('tax-ceo-name').value.trim();
+      const email = document.getElementById('tax-email').value.trim();
+
+      if (!bizName || !bizNum || !email) {
+        showToast("⚠️ 상호명, 사업자번호, 이메일을 모두 입력해 주세요.");
+        return;
+      }
+
+      est.taxInfo = { bizName, bizNum, ceoName, email };
+      const cardEl = document.getElementById(`card-${est.id}`);
+      if (cardEl) cardEl.innerHTML = renderEstimateCardHtml(est);
+      closeModal('tax-info-modal');
+      showToast(`🧾 ${bizName} 세금계산서 발행 정보가 수집·연동되었습니다.`);
+    }
+
+    // ================= PDF 미리보기 모달 =================
+    function toggleMilestoneBilling() {
+      isMilestoneMode = !isMilestoneMode;
+      if (currentPdfId) renderPdfExtras(estimatesStore[currentPdfId]);
+      showToast(isMilestoneMode
+        ? "📅 선금(30%) · 중도금(40%) · 잔금(30%) 기성청구 분할표가 표시됩니다."
+        : "일반 일시불 견적서 양식으로 전환되었습니다.");
+    }
+
+    function togglePhotoProofReport() {
+      isPhotoProofMode = !isPhotoProofMode;
+      if (currentPdfId) renderPdfExtras(estimatesStore[currentPdfId]);
+      showToast(isPhotoProofMode
+        ? "📸 시공 전·후 현장 증빙 사진 비교 리포트가 첨부되었습니다."
+        : "시공 전·후 사진 부록이 숨겨졌습니다.");
+    }
+
+    function renderPdfExtras(est) {
+      const milestoneBtn = document.getElementById('toggle-milestone-btn');
+      const milestoneBox = document.getElementById('pdf-milestone-box');
+      const docHeading = document.getElementById('pdf-doc-heading');
+
+      if (isMilestoneMode) {
+        milestoneBtn.textContent = "📅 기성청구 분할 끄기";
+        docHeading.textContent = "견적 및 기성청구서";
+        milestoneBox.classList.remove('hidden');
+        const total = est.grand_total || 0;
+        const p1 = Math.round(total * 0.3);
+        const p2 = Math.round(total * 0.4);
+        const p3 = total - p1 - p2;
+        document.getElementById('pdf-milestone-body').innerHTML = `
+          <tr class="border-b border-sky-100">
+            <td class="py-1.5 px-2 font-bold border-r border-sky-100">1차 선금 (착수금)</td>
+            <td class="py-1.5 px-2 border-r border-sky-100">30%</td>
+            <td class="py-1.5 px-2 font-black text-blue-700 border-r border-sky-100">${formatNum(p1)}원</td>
+            <td class="py-1.5 px-2 text-slate-600">계약 체결 및 자재 반입 시</td>
+          </tr>
+          <tr class="border-b border-sky-100">
+            <td class="py-1.5 px-2 font-bold border-r border-sky-100">2차 중도금</td>
+            <td class="py-1.5 px-2 border-r border-sky-100">40%</td>
+            <td class="py-1.5 px-2 font-black text-blue-700 border-r border-sky-100">${formatNum(p2)}원</td>
+            <td class="py-1.5 px-2 text-slate-600">주요 배관·방수 공정 완료 시</td>
+          </tr>
+          <tr>
+            <td class="py-1.5 px-2 font-bold border-r border-sky-100">3차 잔금 (준공금)</td>
+            <td class="py-1.5 px-2 border-r border-sky-100">30%</td>
+            <td class="py-1.5 px-2 font-black text-blue-700 border-r border-sky-100">${formatNum(p3)}원</td>
+            <td class="py-1.5 px-2 text-slate-600">최종 검수 및 시운전 완료 즉시</td>
+          </tr>
+        `;
+      } else {
+        milestoneBtn.textContent = "📅 기성청구(30/40/30%) 켜기";
+        docHeading.textContent = "견 적 서";
+        milestoneBox.classList.add('hidden');
+      }
+
+      const photoBtn = document.getElementById('toggle-photo-proof-btn');
+      const photoBox = document.getElementById('pdf-photo-proof-box');
+      if (isPhotoProofMode) {
+        photoBtn.textContent = "📸 사진증빙 부록 숨기기";
+        photoBox.classList.remove('hidden');
+      } else {
+        photoBtn.textContent = "📸 시공 전·후 사진증빙 첨부";
+        photoBox.classList.add('hidden');
+      }
+    }
+
+    function toggleSensitiveMasking() {
+      isSensitiveMasked = !isSensitiveMasked;
+      if (currentPdfId) renderPdfSecurityFields(estimatesStore[currentPdfId]);
+      showToast(isSensitiveMasked
+        ? "🔒 개인정보·금융보안 모드: 계좌번호와 사업자번호가 마스킹되었습니다."
+        : "🔓 계좌번호 및 사업자등록번호 전체가 표시됩니다.");
+    }
+
+    function renderPdfSecurityFields(est) {
+      const btn = document.getElementById('toggle-mask-btn');
+      const bizEl = document.getElementById('pdf-biz-num');
+      const phoneEl = document.getElementById('pdf-phone-num');
+      const accEl = document.getElementById('pdf-account-note');
+
+      if (isSensitiveMasked) {
+        btn.textContent = "🔒 계좌·사업자 마스킹 해제";
+        bizEl.textContent = "615-81-***** (보안보호)";
+        phoneEl.textContent = "010-****-3310";
+        accEl.textContent = "3. 입금계좌 : 경남은행 207-****-****-89 (예금주: (주)경남현장설비 · 계약 확정 시 전체 계좌 자동 안내)";
+      } else {
+        btn.textContent = "👁️ 민감정보 다시 가리기";
+        bizEl.textContent = "615-81-49201";
+        phoneEl.textContent = "010-8294-3310";
+        accEl.textContent = "3. 입금계좌 : 경남은행 207-0123-4567-89 (예금주: (주)경남현장설비 · 보안 검증 완료)";
+      }
+    }
+
+    function openPdfModal(estId) {
+      const est = estimatesStore[estId];
+      if (!est) return;
+      currentPdfId = estId;
+      isSensitiveMasked = true;
+      isMilestoneMode = false;
+      isPhotoProofMode = false;
+
+      document.getElementById('pdf-client').textContent = est.client_name;
+      document.getElementById('pdf-title').textContent = est.project_title;
+      document.getElementById('pdf-date').textContent = est.date;
+      document.getElementById('pdf-grand-banner').textContent = `₩ ${formatNum(est.grand_total)} 원정`;
+
+      const taxInfoEl = document.getElementById('pdf-tax-client-info');
+      if (est.taxInfo) {
+        taxInfoEl.classList.remove('hidden');
+        taxInfoEl.textContent = `🧾 세금계산서 발행처: ${est.taxInfo.bizName} (${est.taxInfo.bizNum}) · ${est.taxInfo.email}`;
+      } else {
+        taxInfoEl.classList.add('hidden');
+      }
+
+      const sealCode = est.sealSerial || 'SEAL-VERIFIED';
+      document.getElementById('pdf-seal-serial').textContent = `SEAL-ID: ${sealCode}`;
+      document.getElementById('seal-mini-code').textContent = sealCode.slice(-8);
+
+      document.getElementById('pdf-approval-badge').textContent = est.approved
+        ? `✔ [사장님 최종 검증·승인 완료] 승인일시: ${est.approvedTime}`
+        : `※ 본 문서는 사장님 최종 확인 전 초안입니다.`;
+
+      document.getElementById('pdf-audit-hash').textContent = `문서 감사로그 ID: ${est.auditHash || 'DOC-VERIFIED'}`;
+
+      document.getElementById('pdf-history-note').textContent = (est.initial_grand_total !== est.grand_total)
+        ? `1. [수정 이력 감사로그] AI 산출 초안(${formatNum(est.initial_grand_total)}원) → 공급자 최종 검토 수정(${formatNum(est.grand_total)}원) 후 승인 발행`
+        : `1. 본 견적서는 AI 산출 초안을 바탕으로 공급자(시공업체)가 최종 검토·승인하여 발행한 문서입니다.`;
+
+      document.getElementById('pdf-customer-consent-note').textContent = est.customerConsent
+        ? `2. [고객 카톡 전자 동의 증빙] 승인일시: ${est.customerConsentTime} | 접속IP: ${est.customerConsentIp}`
+        : `2. 시공 중 추가 작업 발생 시 고객 카카오톡 전자 동의 이력(일시·IP·현장사진)이 별도 첨부됩니다.`;
+
+      renderPdfSecurityFields(est);
+      renderPdfExtras(est);
+
+      const tbody = document.getElementById('pdf-table-body');
+      tbody.innerHTML = est.items.map((item, idx) => `
+        <tr>
+          <td class="border border-slate-800 py-1.5 px-1.5 text-center">${idx + 1}</td>
+          <td class="border border-slate-800 py-1.5 px-2 font-medium">${escapeHtml(item.name)}</td>
+          <td class="border border-slate-800 py-1.5 px-1.5 text-center text-slate-600">${escapeHtml(item.spec || '-')}</td>
+          <td class="border border-slate-800 py-1.5 px-1.5 text-center">${escapeHtml(item.unit)}</td>
+          <td class="border border-slate-800 py-1.5 px-1.5 text-right">${item.qty}</td>
+          <td class="border border-slate-800 py-1.5 px-2 text-right">${formatNum(item.unit_price)}</td>
+          <td class="border border-slate-800 py-1.5 px-2 text-right font-bold">${formatNum(item.amount)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('pdf-supply-cell').textContent = formatNum(est.supply_total);
+      document.getElementById('pdf-vat-cell').textContent = formatNum(est.vat);
+      document.getElementById('pdf-grand-cell').textContent = formatNum(est.grand_total);
+
+      openModal('pdf-modal');
+    }
+  </script>
+</body>
+</html>
